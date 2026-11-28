@@ -313,7 +313,7 @@ internal sealed class SettingsMenu : IClickableMenu
         if (s.Kind == SettingKind.Number)
         {
             int before = s.GetNumber(config);
-            s.SetNumber(config, before + delta);
+            s.SetNumber(config, s.Stepped(before, delta));
             Game1.playSound(s.GetNumber(config) != before ? "smallSelect" : "cancel");
             if (s.GetNumber(config) != before)
                 changed();
