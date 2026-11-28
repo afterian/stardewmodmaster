@@ -153,11 +153,54 @@ internal static class Scenarios
             c.Check("Debug tools turned on", cfg.DebugTools);
             c.Check("the Debug buttons are shown", menu.ButtonOf(ModEntry.ButtonReport) != Rectangle.Empty);
 
+            c.Step("controller: D-pad down to Speed bonus, right/left change it");
+            menu.snapToDefaultClickableComponent();
+            c.CheckEqual("the first setting is selected", SettingsCatalog.All[0].Id, menu.FocusedSetting);
+            bool MoveTo(string id)
+            {
+                for (int i = 0; i < 100 && menu!.FocusedSetting != id; i++)
+                    menu!.applyMovementKey(2);
+                return menu!.FocusedSetting == id;
+            }
+            c.Require("D-pad down reaches Speed bonus", MoveTo(nameof(ModConfig.SpeedBonus)));
+            cfg.SpeedBonus = 2;
+            menu.applyMovementKey(1);
+            c.CheckEqual("D-pad right adds one", 3, cfg.SpeedBonus);
+            menu.applyMovementKey(3);
+            menu.applyMovementKey(3);
+            c.CheckEqual("D-pad left takes one", 1, cfg.SpeedBonus);
+
+            c.Step("controller: A on 'Fences never break' (the game clicks at the cursor)");
+            c.Require("D-pad down reaches Fences never break", MoveTo(nameof(ModConfig.NoFenceDecay)));
+            before = cfg.NoFenceDecay;
+            var at = menu.CursorPoint;
+            menu.receiveLeftClick(at.X, at.Y);
+            c.CheckEqual("A flips the selected toggle", !before, cfg.NoFenceDecay);
+            menu.applyMovementKey(before ? 1 : 3);
+            c.CheckEqual("D-pad left/right sets the toggle", before, cfg.NoFenceDecay);
+
+            c.Step("controller: scroll to the bottom and back");
+            for (int i = 0; i < 100 && menu.FocusedRow != -1; i++)
+                menu.applyMovementKey(2);
+            c.CheckEqual("D-pad down scrolls to Reset to defaults", -1, menu.FocusedRow);
+            c.Check("the cursor is on Reset to defaults", menu.ResetButton.Contains(menu.CursorPoint));
+            menu.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.LeftShoulder);
+            c.Check("the left shoulder button scrolls up a page", menu.FocusedRow >= 0);
+            for (int i = 0; i < 100 && menu.FocusedSetting != SettingsCatalog.All[0].Id; i++)
+                menu.applyMovementKey(0);
+            c.CheckEqual("D-pad up scrolls back to the top", SettingsCatalog.All[0].Id, menu.FocusedSetting);
+            yield return c.Show("settings menu with the controller");
+
             c.Step("reset to defaults");
             c.Click(menu, menu.ResetButton);
             var d = new ModConfig();
             c.Check("reset puts every setting back", SettingsCatalog.All.All(s => s.Display(cfg) == s.Display(d)));
+            c.Check("reset hides the Debug buttons again", menu.ButtonOf(ModEntry.ButtonReport) == Rectangle.Empty);
             yield return c.Show("Mod Master settings menu");
+
+            c.Step("controller: B closes the menu");
+            menu.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.B);
+            c.Check("B closes the menu", Game1.activeClickableMenu != menu);
         }
         finally
         {
