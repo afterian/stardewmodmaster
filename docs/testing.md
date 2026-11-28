@@ -45,6 +45,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | baddies-floor10 | (Stardew Baddies, throwaway save) `baddies_floor10` takes you to mine floor 10 with Mudmaw tagged as a boss, the floor's chest locked |
 | baddies-dodge | The fight bot (Dodger) fights Mudmaw at Relaxed, Normal and Souls: every attack's danger zone must be escapable by walking at your real speed, and the bot must win without being hit by a telegraphed attack |
 | baddies-hits | The Statue bot takes every attack: each attack's damage matches the boss file times one shared difficulty scale, and the same attack always does the same damage |
+| baddies-kill | The Average bot fights Mudmaw at real health with a Rusty Sword (logs the kill time; warns past 4 min): the second phase starts near half health with its roar and adds; the kill says Defeated, frees the chest, drops Mudmaw's core; it stays beaten the same day and is back the next day (BossRespawn Daily) |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.

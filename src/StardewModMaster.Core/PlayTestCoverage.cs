@@ -15,7 +15,7 @@ public static class PlayTestCoverage
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
         "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "combat-lab", "report",
-        "baddies-floor10", "baddies-dodge", "baddies-hits",
+        "baddies-floor10", "baddies-dodge", "baddies-hits", "baddies-kill",
     };
 
     private static PlayTestFeature F(string id, string what, params string[] scenarios) => new(id, what, scenarios);
@@ -39,7 +39,7 @@ public static class PlayTestCoverage
         F("setting:ShowMonsterHealth", "The overlay label shows a monster's health; off hides it", "combat-lab"),
         F("setting:FightReports", "A boss kill writes a report (damage dealt, hits by source, dials) and a fight-log.csv line", "combat-lab"),
         F("combat-lab-menu", "Debug tools shows the Combat lab settings and buttons; percent arrows step by 10", "settings-menu"),
-        F("baddies-mudmaw", "Stardew Baddies' floor 10 boss: sealed chest, wake range, every attack dodgeable at walking speed on every difficulty, file damage per hit", "baddies-floor10", "baddies-dodge", "baddies-hits"),
+        F("baddies-mudmaw", "Stardew Baddies' floor 10 boss: sealed chest, wake range, every attack dodgeable at walking speed on every difficulty, file damage per hit, second phase, kill, loot and respawn", "baddies-floor10", "baddies-dodge", "baddies-hits", "baddies-kill"),
         F("pack-loads", "Every mod in the test Mods folder loads, and no pack mod logged an error", "pack"),
         F("online-services", "Steam's online services connect (co-op), when started from Steam", "online"),
         F("config", "config.json loads, is in range and every setting has a menu line", "startup"),

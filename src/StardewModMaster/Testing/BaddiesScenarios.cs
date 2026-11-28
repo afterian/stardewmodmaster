@@ -22,6 +22,7 @@ internal static class BaddiesScenarios
         new("baddies-floor10", "Mudmaw guards mine floor 10: asleep, the chest sealed, wakes when you walk up", Floor10, ThrowawayOnly: true),
         new("baddies-dodge", "A player who walks out of every danger zone takes no attack damage, at every difficulty", Dodge, ThrowawayOnly: true),
         new("baddies-hits", "A player who stands still is hit by the attacks, each for its boss-file damage", Hits, ThrowawayOnly: true),
+        new("baddies-kill", "An average player beats Mudmaw: its second phase starts at half health with a roar and adds; the kill frees the chest, drops the loot, writes a fight report, and it stays beaten today", Kill, ThrowawayOnly: true),
     };
 
     private const string Boss = "Mudmaw";
@@ -294,6 +295,114 @@ internal static class BaddiesScenarios
         finally
         {
             cfg.CopyFrom(saved);
+        }
+        foreach (var s in Home(c)) yield return s;
+    }
+    private const string KeyPhase = CombatLab.BaddiesId + "/Phase";
+    private const string KeyAddOf = CombatLab.BaddiesId + "/AddOf";
+    private static string KeyLastKill => CombatLab.BaddiesId + "/LastKill/" + Boss;
+    private const string CoreItem = "(O)afterian.StardewBaddies_MudmawCore";
+
+    private static string PhaseOf(Monster boss) => boss.modData.TryGetValue(KeyPhase, out string? p) ? p : "";
+
+    private static IEnumerable<object?> Kill(TestContext c)
+    {
+        RequireBaddies(c, "baddies_floor" + Floor);
+        var cfg = c.S.Config;
+        var saved = new ModConfig();
+        saved.CopyFrom(cfg);
+        string? lastKillBefore = Game1.MasterPlayer.modData.TryGetValue(KeyLastKill, out string? lk) ? lk : null;
+        try
+        {
+            LabOn(cfg); // real health and damage: the kill time is the number to tune
+            foreach (var s in GoToBoss(c)) yield return s;
+            var mine = (MineShaft)Game1.currentLocation;
+            foreach (var s in c.Visit(mine, c.Player.Tile, c.Player.Tile)) yield return s;
+            var boss = CombatLab.NearestBoss()!;
+            int maxHealth = boss.MaxHealth;
+            c.Player.health = c.Player.maxHealth;
+            ArmWithSword(c);
+            StandNear(c, boss, 4);
+            var bot = new FightBot(BotStyle.Average, seed: 7);
+            string phaseAtStart = PhaseOf(boss);
+            int healthAtPhase = -1;
+            int addsSeen = 0;
+            bool shotPhase = false;
+            const int capSeconds = 240;
+            c.Step($"an average player fights {Boss} ({maxHealth} health) with a Rusty Sword, up to {capSeconds / 60} min");
+            foreach (var s in Fight(c, bot, boss, capSeconds, () =>
+            {
+                if (healthAtPhase < 0 && PhaseOf(boss) != phaseAtStart)
+                    healthAtPhase = boss.Health;
+                addsSeen = Math.Max(addsSeen, mine.characters.OfType<Monster>().Count(m => m.modData.TryGetValue(KeyAddOf, out string? of) && of == Boss));
+                return false;
+            }))
+            {
+                yield return s;
+                if (healthAtPhase >= 0 && !shotPhase)
+                {
+                    shotPhase = true;
+                    yield return c.Show("Mudmaw's second phase");
+                }
+            }
+            var rec = c.S.Combat.Current(boss);
+            double seconds = rec?.Seconds ?? 0;
+            bool beatenInTime = boss.Health <= 0;
+            c.Log($"after {seconds:0}s: boss {boss.Health}/{maxHealth}; attacks seen {string.Join(", ", bot.AttacksSeen)}; {bot.Swings} swings; hits {Hits(rec)}", StardewModdingAPI.LogLevel.Info);
+            if (!beatenInTime)
+            {
+                c.Log($"an average player didn't beat {Boss} in {capSeconds / 60} min with a Rusty Sword (boss at {boss.Health}/{maxHealth}): its health may be too high for floor {Floor}. Finishing it off to check the kill.", StardewModdingAPI.LogLevel.Warn);
+                boss.Health = Math.Min(boss.Health, Math.Max(1, maxHealth / 10));
+                foreach (var s in Fight(c, bot, boss, 90)) yield return s;
+            }
+
+            c.Check("the second phase starts", healthAtPhase >= 0, $"phase tag stayed '{phaseAtStart}'");
+            if (healthAtPhase >= 0)
+                c.Check("at about half health", healthAtPhase <= maxHealth * 0.55 && healthAtPhase >= maxHealth * 0.25, $"started at {healthAtPhase}/{maxHealth}");
+            c.Check("with its roar", bot.AttacksSeen.Contains("phase-roar"), "attacks seen: " + string.Join(", ", bot.AttacksSeen.Distinct()));
+            c.Check("and adds", addsSeen > 0, $"no monster tagged as {Boss}'s add appeared");
+
+            c.Require($"{Boss} is beaten", boss.Health <= 0, $"still at {boss.Health}/{maxHealth}");
+            yield return Wait.Ticks(60); // loot lands, the chest is freed, the report is written
+            var report = c.S.Combat.Last;
+            c.Check("the fight report says Defeated", report?.Result == "Defeated", report == null ? "no report" : "result " + report.Result);
+            if (report != null)
+                c.Log("[fight] " + report.Headline(), StardewModdingAPI.LogLevel.Info);
+            c.Log(beatenInTime ? $"kill time for an average player: {seconds:0} s ({seconds / 60:0.0} min)" : "kill time: over the cap", StardewModdingAPI.LogLevel.Info);
+            c.Check("the floor's chest is free", mine.objects.Values.OfType<Chest>().Any(ch => !ch.playerChest.Value), "no treasure chest on the floor after the kill");
+            var loot = c.Debris().Select(i => i.QualifiedItemId).ToList();
+            c.Check($"it drops its core ({CoreItem})", loot.Contains(CoreItem) || c.Carried(CoreItem) > 0, "on the floor: " + string.Join(", ", loot.Distinct()));
+            c.Check("the kill is remembered", Game1.MasterPlayer.modData.ContainsKey(KeyLastKill));
+            yield return c.Show("Mudmaw beaten, loot on the floor");
+
+            c.Step($"leave and come back to floor {Floor} the same day");
+            foreach (var s in Home(c)) yield return s;
+            Game1.enterMine(Floor);
+            yield return Wait.Until(() => Game1.currentLocation is MineShaft { mineLevel: Floor } && !Game1.isWarping && !Game1.globalFade, $"back on floor {Floor}", 900);
+            yield return Wait.Ticks(60);
+            c.Check($"{Boss} stays beaten the same day", CombatLab.NearestBoss() == null, "a boss is back on the floor");
+
+            string respawn = c.S.Combat.BaddiesSetting("BossRespawn") ?? "Daily";
+            if (respawn == "Daily")
+            {
+                c.Step("pretend the kill was yesterday (BossRespawn is Daily) and come back");
+                Game1.MasterPlayer.modData[KeyLastKill] = (Game1.Date.TotalDays - 1).ToString();
+                foreach (var s in Home(c)) yield return s;
+                Game1.enterMine(Floor);
+                yield return Wait.Until(() => Game1.currentLocation is MineShaft { mineLevel: Floor } && !Game1.isWarping && !Game1.globalFade, $"back on floor {Floor}", 900);
+                yield return Wait.Until(() => CombatLab.NearestBoss() != null, $"{Boss} is back the next day", 300);
+                c.Check($"{Boss} is back the next day", CombatLab.NearestBoss() != null);
+            }
+            else
+                c.Log($"BossRespawn is {respawn}, so the next-day respawn isn't checked", StardewModdingAPI.LogLevel.Info);
+        }
+        finally
+        {
+            cfg.CopyFrom(saved);
+            if (lastKillBefore == null)
+                Game1.MasterPlayer.modData.Remove(KeyLastKill);
+            else
+                Game1.MasterPlayer.modData[KeyLastKill] = lastKillBefore;
         }
         foreach (var s in Home(c)) yield return s;
     }

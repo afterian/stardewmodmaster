@@ -330,7 +330,10 @@ internal sealed class CombatLab
     }
 
     /// <summary>Stardew Baddies' difficulty from its config.json, or null.</summary>
-    public string? BaddiesDifficulty()
+    public string? BaddiesDifficulty() => BaddiesSetting("Difficulty");
+
+    /// <summary>A value from Stardew Baddies' config.json (null when it can't be read).</summary>
+    public string? BaddiesSetting(string name)
     {
         try
         {
@@ -339,7 +342,7 @@ internal sealed class CombatLab
             if (!File.Exists(path))
                 return null;
             using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path), new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return doc.RootElement.TryGetProperty("Difficulty", out var d) ? d.ToString() : null;
+            return doc.RootElement.TryGetProperty(name, out var d) ? d.ToString() : null;
         }
         catch
         {
