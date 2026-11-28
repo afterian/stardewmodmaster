@@ -120,6 +120,10 @@ those, update `Testing/CombatLab.cs`.
 - Report: `%LOCALAPPDATA%\StardewModMaster\selftest\report.txt` (and `.json`) plus `SMAPI-latest.txt`.
   Console runs: `selftest-report.txt` in the mod folder. The last line is `SMM-SELFTEST RESULT: PASS|FAIL (...)`.
 
+## End-to-end plan for Stardew Baddies
+
+See [baddies-test-plan.md](baddies-test-plan.md): every feature, how each test runs, and what the test API still needs.
+
 ## Adding a scenario
 
 Add it to `Scenarios.All` (`src/StardewModMaster/Testing/Scenarios.cs`) and its ID to
