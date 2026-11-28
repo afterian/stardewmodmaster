@@ -95,17 +95,32 @@ if smapi_installed; then
 else
   say "Installing SMAPI"
   # SMAPI is public on GitHub; the token is never sent there.
+  # Since SMAPI 4.5 the release has two installer zips: "SMAPI-<v>-installer.zip" and
+  # "SMAPI-<v>-installer-double-zipped.zip" (a zip inside a zip). Prefer the plain one.
   URL=$(curl -fsSL -m 20 https://api.github.com/repos/Pathoschild/SMAPI/releases/latest | python3 -c '
 import json,sys
-for a in json.load(sys.stdin)["assets"]:
-    n=a["name"].lower()
-    if n.endswith(".zip") and "installer" in n and "developer" not in n:
-        print(a["browser_download_url"]); break' 2>/dev/null)
+assets=[a for a in json.load(sys.stdin)["assets"] if a["name"].lower().endswith(".zip") and "installer" in a["name"].lower() and "developer" not in a["name"].lower()]
+assets.sort(key=lambda a: ("double" in a["name"].lower(), len(a["name"])))
+if assets: print(assets[0]["browser_download_url"])' 2>/dev/null)
   [ -n "$URL" ] || fail "Couldn't find the SMAPI download. Install SMAPI by hand (guide: 'If the automatic SMAPI install fails'), then run this installer again."
   echo "Downloading $(basename "$URL")"
   TMP=$(mktemp -d)
   curl -fsSL -m 300 "$URL" -o "$TMP/smapi.zip" || fail "SMAPI download failed. Check the wifi and run the installer again."
-  python3 -c 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$TMP/smapi.zip" "$TMP/x" || fail "Couldn't unzip SMAPI."
+  # Unzip, and unzip any zip found inside too (the double-zipped download, or a future layout change).
+  python3 - "$TMP/smapi.zip" "$TMP/x" <<'PY' || fail "Couldn't unzip SMAPI."
+import os, sys, zipfile
+def extract(src, dest, depth=0):
+    with zipfile.ZipFile(src) as z:
+        z.extractall(dest)
+    if depth >= 2:
+        return
+    for root, _, files in os.walk(dest):
+        for f in files:
+            p = os.path.join(root, f)
+            if f.lower().endswith(".zip") and zipfile.is_zipfile(p):
+                extract(p, p[:-4], depth + 1)
+extract(sys.argv[1], sys.argv[2])
+PY
   INSTALLER=$(find "$TMP/x" -name "install on Linux.sh" | head -n1)
   [ -n "$INSTALLER" ] || fail "The SMAPI download didn't contain 'install on Linux.sh'."
   # --install/--game-path/--no-prompt skip SMAPI's questions; stdin from /dev/null answers anything left.
