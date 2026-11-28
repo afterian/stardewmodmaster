@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Game-independent parts of Mod Master: the config model and the settings catalogue
+    that both settings menus are built from. NO Stardew, MonoGame or SMAPI references,
+    so it builds and is tested in CI without the game.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>StardewModMaster.Core</AssemblyName>
+    <RootNamespace>StardewModMaster.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StardewModMaster.Tests" />
+  </ItemGroup>
+
+</Project>

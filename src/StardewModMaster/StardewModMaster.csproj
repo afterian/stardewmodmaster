@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>StardewModMaster</AssemblyName>
+    <RootNamespace>StardewModMaster</RootNamespace>
+    <!-- ModBuildConfig finds the game, references SMAPI, and copies the built mod into the game's Mods folder. -->
+    <EnableModZip>true</EnableModZip>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.3.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Game-independent config and settings catalogue; its DLL is bundled into the mod folder. -->
+    <ProjectReference Include="..\StardewModMaster.Core\StardewModMaster.Core.csproj" />
+  </ItemGroup>
+
+</Project>

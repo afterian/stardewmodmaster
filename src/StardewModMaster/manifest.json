@@ -1,0 +1,16 @@
+{
+  "Name": "Stardew Mod Master",
+  "Author": "afterian",
+  "Version": "0.1.0",
+  "Description": "Small quality-of-life tweaks with one in-game settings menu, and the home of afterian's mod pack.",
+  "UniqueID": "afterian.StardewModMaster",
+  "EntryDll": "StardewModMaster.dll",
+  "MinimumApiVersion": "4.5.2",
+  "UpdateKeys": [],
+  "Dependencies": [
+    {
+      "UniqueID": "spacechase0.GenericModConfigMenu",
+      "IsRequired": false
+    }
+  ]
+}

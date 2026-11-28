@@ -1,0 +1,8 @@
+# Stardew Mod Master - instructions for Claude
+
+- **What:** afterian's Stardew Valley mod pack home. (1) The pack loader in `deploy/`: a PC watcher builds every mod in `deploy/mods.json` and publishes them to this repo's `test-latest` release; Steam Decks install them on launch. (2) The Mod Master SMAPI mod (C#, .NET 6, Stardew 1.6+): small tweaks with one settings menu.
+- **User:** first-time modder. Claude writes and tests the code; give the user short, exact steps for anything they must do on the PC or Steam Decks.
+- **Settings:** every `ModConfig` property needs a line in `SettingsCatalog.All`; both the built-in menu (`UI/SettingsMenu.cs`) and GMCM (`Integrations/ConfigMenu.cs`) are built from it.
+- **Testing:** `dotnet test tests/StardewModMaster.Tests` runs without the game. The mod itself can only be built on the PC; each commit on `main` gets a `pc-build` tick or cross from the watcher (read it with `gh api repos/afterian/stardewmodmaster/commits/<sha>/status`). In-game: `deploy\selftest.bat` (add `-Pack` for the whole pack).
+- **Deploy scripts:** Windows PowerShell 5.1 on the PC; bash + python3 on the Deck (SteamOS, no extra packages). The Deck launcher updates itself from `main`, so a broken `launch.sh` reaches every Deck: keep it `bash -n` clean (CI checks).
+- **History:** the loader was moved here from afterian/stardewenergistics on 2026-11-28. Don't change that repo from here.

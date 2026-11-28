@@ -1,0 +1,10 @@
+{
+  "_comment": "The mod pack: every mod the PC watcher builds and the Steam Decks install. Each mod's zip goes to this repo's test-latest release (StardewModMaster-test.zip for Mod Master itself, <name>-test.mod for the others, also zips); the Decks install all of them on every start. Add a mod: copy an entry. project = the SMAPI mod's .csproj (its manifest.json sits next to it). Remove a mod: delete its line (the Decks keep the last copy they installed until you delete its Mods folder).",
+  "mods": [
+    { "name": "StardewModMaster",   "repo": "afterian/stardewmodmaster",   "branch": "main", "project": "src/StardewModMaster/StardewModMaster.csproj" },
+    { "name": "StardewEnergistics", "repo": "afterian/stardewenergistics", "branch": "main", "project": "src/StardewEnergistics/StardewEnergistics.csproj" },
+    { "name": "StardewFoodTime",    "repo": "afterian/stardewfoodtime",    "branch": "main", "project": "src/StardewFoodTime/StardewFoodTime.csproj" },
+    { "name": "StardewFisherman",   "repo": "afterian/stardewfisherman",   "branch": "main", "project": "src/StardewFisherman/StardewFisherman.csproj" },
+    { "name": "StardewMeow",        "repo": "afterian/stardewmeow",        "branch": "main", "project": "src/StardewMeow/StardewMeow.csproj" }
+  ]
+}

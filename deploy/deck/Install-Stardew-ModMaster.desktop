@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Stardew Mod Master
+Comment=Sets up SMAPI and the Stardew Mod Master auto-updater on this Steam Deck
+Icon=system-software-install
+Terminal=true
+Exec=bash -c "curl -fsSL https://raw.githubusercontent.com/afterian/stardewmodmaster/main/deploy/deck/install.sh -o /tmp/smm-install.sh && bash /tmp/smm-install.sh || { echo; echo 'Download failed. Check the wifi. (Private repo? See the guide.)'; sleep 30; }"

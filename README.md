@@ -1,0 +1,41 @@
+# Stardew Mod Master
+
+**[Steam Deck installer](deploy/deck/Install-Stardew-ModMaster.desktop)**: on the Deck in Desktop Mode, open this link and tap the **Download raw file** button (arrow icon, top right of the file), then double-click the file in Downloads. Full steps: [Steam Deck setup](docs/steam-deck-setup.md).
+
+Two things in one repo:
+
+1. **The mod pack loader.** Your PC builds every mod in [`deploy/mods.json`](deploy/mods.json) when it gets a new commit and publishes them to this repo's `test-latest` release. Each Steam Deck installs the newest build of every mod each time Stardew starts. See [deploy/README.md](deploy/README.md).
+2. **The Mod Master mod.** Small quality-of-life tweaks, all switchable in one in-game settings menu.
+
+## Tweaks
+
+| Setting | Default | What it does |
+|---|---|---|
+| Speed bonus | 1 | Extra walking and running speed (0 = off, 1 is about a coffee, up to 5). |
+| Pet animals each morning | On | Pets every farm animal nobody has petted yet, like an Auto-Petter everywhere. |
+| Fill pet bowls each morning | On | Fills every pet water bowl. |
+| Fences never break | On | Repairs every fence and gate to full health each morning. |
+| Water crops each morning | Off | Waters every tilled tile that has a crop, in every location and garden pot. |
+| Show mod pack on load | On | Shows how many pack mods are loaded when a save loads. |
+
+Farm tweaks only run on the host in multiplayer; the changes sync to everyone.
+
+## Settings menu
+
+- **Built-in menu:** press **F8**, or click both thumbsticks on a controller or Steam Deck (works on the title screen too, or type `modmaster` in the SMAPI console). Changes save immediately. It also lists the installed mods of the pack with their build numbers.
+- **Generic Mod Config Menu**, if installed, shows the same settings, plus the settings of every other mod that registers with it.
+
+Settings live in `Mods/StardewModMaster/config.json`; the Deck launcher keeps it across updates.
+
+## Adding a tweak
+
+1. Add a property to `src/StardewModMaster.Core/ModConfig.cs`.
+2. Add one line for it to `SettingsCatalog.All` in `src/StardewModMaster.Core/SettingsCatalog.cs`. Both menus pick it up from there; `dotnet test` fails if a config property has no line.
+3. Write the tweak in `src/StardewModMaster/Tweaks/` and register it in `ModEntry`.
+
+## Layout
+
+- `src/StardewModMaster` - the SMAPI mod (needs the game to build; the PC watcher builds it).
+- `src/StardewModMaster.Core` - config and settings catalogue, no game references.
+- `tests/StardewModMaster.Tests` - xUnit tests for Core and the deploy files (run in GitHub Actions).
+- `deploy/` - PC watcher, pack loader, self-test and Steam Deck installer.

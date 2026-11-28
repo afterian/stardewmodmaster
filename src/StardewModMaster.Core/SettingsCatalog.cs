@@ -1,0 +1,91 @@
+namespace StardewModMaster.Core;
+
+public enum SettingKind { Toggle, Number, Keybind }
+
+/// <summary>One setting as the menus show it. Getters and setters work on a <see cref="ModConfig"/>.</summary>
+public sealed class SettingDef
+{
+    private readonly Func<ModConfig, object> get;
+    private readonly Action<ModConfig, object> set;
+
+    private SettingDef(string id, string section, string name, string tooltip, SettingKind kind, int min, int max,
+        Func<ModConfig, object> get, Action<ModConfig, object> set)
+    {
+        Id = id; Section = section; Name = name; Tooltip = tooltip; Kind = kind; Min = min; Max = max;
+        this.get = get; this.set = set;
+    }
+
+    /// <summary>The <see cref="ModConfig"/> property name.</summary>
+    public string Id { get; }
+    public string Section { get; }
+    public string Name { get; }
+    public string Tooltip { get; }
+    public SettingKind Kind { get; }
+    public int Min { get; }
+    public int Max { get; }
+
+    public bool GetToggle(ModConfig c) => (bool)get(c);
+    public void SetToggle(ModConfig c, bool v) => set(c, v);
+    public int GetNumber(ModConfig c) => (int)get(c);
+    public void SetNumber(ModConfig c, int v) => set(c, Math.Clamp(v, Min, Max));
+    public string GetText(ModConfig c) => (string)get(c);
+    public void SetText(ModConfig c, string v) => set(c, v);
+    public void CopyValue(ModConfig from, ModConfig to) => set(to, get(from));
+
+    /// <summary>The value as the menu shows it.</summary>
+    public string Display(ModConfig c) => Kind switch
+    {
+        SettingKind.Toggle => GetToggle(c) ? "On" : "Off",
+        SettingKind.Number => GetNumber(c) == 0 && Min == 0 ? "Off" : GetNumber(c).ToString(),
+        _ => GetText(c),
+    };
+
+    internal static SettingDef Toggle(string id, string section, string name, string tooltip, Func<ModConfig, bool> get, Action<ModConfig, bool> set)
+        => new(id, section, name, tooltip, SettingKind.Toggle, 0, 1, c => get(c), (c, v) => set(c, (bool)v));
+
+    internal static SettingDef Number(string id, string section, string name, string tooltip, int min, int max, Func<ModConfig, int> get, Action<ModConfig, int> set)
+        => new(id, section, name, tooltip, SettingKind.Number, min, max, c => get(c), (c, v) => set(c, (int)v));
+
+    internal static SettingDef Keybind(string id, string section, string name, string tooltip, Func<ModConfig, string> get, Action<ModConfig, string> set)
+        => new(id, section, name, tooltip, SettingKind.Keybind, 0, 0, c => get(c), (c, v) => set(c, (string)v));
+}
+
+/// <summary>
+/// Every Mod Master setting, in menu order. Both the built-in settings menu and Generic Mod Config
+/// Menu are built from this list, so a new tweak only needs a config property and one line here.
+/// </summary>
+public static class SettingsCatalog
+{
+    public const string General = "General";
+    public const string Farm = "Farm (host only in multiplayer)";
+    public const string Player = "Player";
+
+    public static IReadOnlyList<SettingDef> All { get; } = new[]
+    {
+        SettingDef.Keybind(nameof(ModConfig.MenuKey), General, "Open this menu",
+            "Key or button combo that opens the Mod Master settings. Change it in Generic Mod Config Menu or config.json.",
+            c => c.MenuKey, (c, v) => c.MenuKey = v),
+        SettingDef.Toggle(nameof(ModConfig.ShowPackOnLoad), General, "Show mod pack on load",
+            "When a save loads, show which mods of the pack are installed and their build numbers.",
+            c => c.ShowPackOnLoad, (c, v) => c.ShowPackOnLoad = v),
+
+        SettingDef.Number(nameof(ModConfig.SpeedBonus), Player, "Speed bonus",
+            "Extra walking and running speed. 0 turns it off; 1 is about the same as a coffee.",
+            0, 5, c => c.SpeedBonus, (c, v) => c.SpeedBonus = v),
+
+        SettingDef.Toggle(nameof(ModConfig.AutoPetAnimals), Farm, "Pet animals each morning",
+            "Every morning, pets every farm animal nobody has petted yet, like an Auto-Petter in every building.",
+            c => c.AutoPetAnimals, (c, v) => c.AutoPetAnimals = v),
+        SettingDef.Toggle(nameof(ModConfig.FillPetBowls), Farm, "Fill pet bowls each morning",
+            "Every morning, fills every pet water bowl.",
+            c => c.FillPetBowls, (c, v) => c.FillPetBowls = v),
+        SettingDef.Toggle(nameof(ModConfig.NoFenceDecay), Farm, "Fences never break",
+            "Every morning, repairs every fence and gate to full health.",
+            c => c.NoFenceDecay, (c, v) => c.NoFenceDecay = v),
+        SettingDef.Toggle(nameof(ModConfig.WaterCropsEachMorning), Farm, "Water crops each morning",
+            "Every morning, waters every tilled tile that has a crop, everywhere.",
+            c => c.WaterCropsEachMorning, (c, v) => c.WaterCropsEachMorning = v),
+    };
+
+    public static SettingDef Get(string id) => All.First(s => s.Id == id);
+}

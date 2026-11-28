@@ -1,0 +1,61 @@
+namespace StardewModMaster.Core;
+
+/// <summary>
+/// Player settings, saved as config.json in the mod folder (the Deck launcher keeps it across updates).
+/// Every setting here must also be listed in <see cref="SettingsCatalog"/>, which is what the in-game
+/// menus show; a test fails if one is missing.
+/// </summary>
+public sealed class ModConfig
+{
+    /// <summary>Key(s) that open the Mod Master settings menu, in SMAPI keybind format.</summary>
+    public string MenuKey { get; set; } = "F8, LeftStick + RightStick";
+
+    /// <summary>Extra walking/running speed, 0 = off. 1 is about a coffee.</summary>
+    public int SpeedBonus { get; set; } = 1;
+
+    /// <summary>Every morning, pet all farm animals that nobody has petted yet (like the Auto-Petter).</summary>
+    public bool AutoPetAnimals { get; set; } = true;
+
+    /// <summary>Every morning, fill every pet water bowl.</summary>
+    public bool FillPetBowls { get; set; } = true;
+
+    /// <summary>Fences never fall apart: every morning they are repaired to full health.</summary>
+    public bool NoFenceDecay { get; set; } = true;
+
+    /// <summary>Every morning, water every tilled tile that has a crop. Off by default (it skips a big chore).</summary>
+    public bool WaterCropsEachMorning { get; set; } = false;
+
+    /// <summary>Show a short message with the mod pack's builds when a save loads.</summary>
+    public bool ShowPackOnLoad { get; set; } = true;
+
+    /// <summary>Puts every value back inside its allowed range (a hand-edited config.json can hold anything).</summary>
+    public bool Normalize()
+    {
+        bool changed = false;
+        foreach (var s in SettingsCatalog.All)
+        {
+            if (s.Kind != SettingKind.Number)
+                continue;
+            int v = s.GetNumber(this);
+            int clamped = Math.Clamp(v, s.Min, s.Max);
+            if (clamped != v)
+            {
+                s.SetNumber(this, clamped);
+                changed = true;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(MenuKey))
+        {
+            MenuKey = new ModConfig().MenuKey;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Copies every setting from <paramref name="from"/> (used by "reset to defaults").</summary>
+    public void CopyFrom(ModConfig from)
+    {
+        foreach (var s in SettingsCatalog.All)
+            s.CopyValue(from, this);
+    }
+}
