@@ -14,13 +14,14 @@ using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.Monsters;
 
 namespace StardewModMaster.Api;
 
 /// <summary>Mod Master's play-test tool, as one mod sees it (each mod gets its own copy, which knows who called).</summary>
 public interface IModMasterTestApi
 {
-    /// <summary>1 for this version. Check it if you use a member added later.</summary>
+    /// <summary>2 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot). Check it before using a member added later.</summary>
     int ApiVersion { get; }
 
     /// <summary>The short name your scenarios are filed under: afterian.StardewMeow -> "meow", so "pet-cat" runs as "meow:pet-cat".</summary>
@@ -181,4 +182,70 @@ public interface IPlayTest
 
     /// <summary>Runs the game clock in ten-minute steps the game's own way (every mod's TimeChanged runs). Yield every step.</summary>
     IEnumerable<object?> TimePasses(int tenMinutes = 1);
+
+    // ---- Added in API version 2 ----
+
+    /// <summary>
+    /// A fight bot that plays against <paramref name="boss"/> like a person: walks at the player's real speed with the
+    /// game's collisions and swings through the tool button. <paramref name="style"/>: "Dodger" (walks out of every danger
+    /// zone, swings when the boss is open), "Statue" (never moves: takes every hit) or "Average" (late reactions, missed
+    /// swings). <paramref name="danger"/>: the tiles the boss's current attack will hit, asked every tick; null reads
+    /// Stardew Baddies' ZoneTiles tag. Call <see cref="IFightBot.Tick"/> once per tick. An unknown style throws an
+    /// ArgumentException that lists the valid names.
+    /// </summary>
+    IFightBot Bot(Monster boss, string style, Func<IEnumerable<Point>>? danger = null);
+
+    /// <summary>
+    /// Sets the Combat lab dials (percent of normal): boss health, boss damage to you, monster health, monster damage to you.
+    /// Turns Debug tools on for this scenario; every dial and Debug tools go back as they were when the scenario ends, even
+    /// if it fails or crashes. Health dials apply to live monsters at once.
+    /// </summary>
+    void SetDials(int bossHealth, int bossDamage, int monsterHealth, int monsterDamage);
+
+    /// <summary>
+    /// The fight so far with this boss as JSON ("" if no fight is going): bossId, bossName, result, seconds, damageDealt,
+    /// hitsLanded, damageTaken, dials, hitsByAttack [{attack, count, raw, taken, blocked}], hits [...]. Needs Debug tools
+    /// (SetDials turns it on).
+    /// </summary>
+    string FightJson(Monster boss);
+
+    /// <summary>The last finished boss fight as JSON, same shape as <see cref="FightJson"/> ("" before the first).</summary>
+    string LastFightJson { get; }
+
+    /// <summary>
+    /// Moves to the next day without saving: every mod's DayEnding runs, the date moves one day (season and year roll
+    /// over), tomorrow's mail is delivered, the clock goes to 6:00 AM, and every mod's DayStarted runs. The save file is
+    /// never written. Only in a launched session (the scenario is skipped otherwise). Yield every step.
+    /// </summary>
+    IEnumerable<object?> NewDay();
+
+    /// <summary>
+    /// Saves a screenshot (world, HUD and menus) into the run's files/&lt;scenario&gt;/ folder on every run (it's listed in
+    /// the result and uploaded with PC runs). No pause. <paramref name="width"/> x <paramref name="height"/> (e.g. 1280 x 800,
+    /// the Steam Deck) resizes the game window for the shot and puts it back after; 0 keeps the window as it is.
+    /// Yield it: <c>yield return t.Screenshot("boss at half health", 1280, 800);</c>
+    /// </summary>
+    object Screenshot(string caption, int width = 0, int height = 0);
+}
+
+/// <summary>A fight bot from <see cref="IPlayTest.Bot"/> (API version 2).</summary>
+public interface IFightBot
+{
+    /// <summary>Dodger, Statue or Average.</summary>
+    string Style { get; }
+
+    /// <summary>Plays one tick. Call it once per update tick while the fight goes (e.g. in a loop with <c>yield return t.WaitTicks(1)</c>).</summary>
+    void Tick();
+
+    /// <summary>What the bot did on the last tick ("dodging to (12, 8)", "swinging", ...).</summary>
+    string Doing { get; }
+
+    /// <summary>Swings made.</summary>
+    int Swings { get; }
+
+    /// <summary>Ticks spent standing in a danger zone.</summary>
+    int TicksInDanger { get; }
+
+    /// <summary>The boss's attack ids, in the order they started (read from Baddies' Attack tag).</summary>
+    string[] AttacksSeen { get; }
 }

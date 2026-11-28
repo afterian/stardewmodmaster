@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewModMaster.Core;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.Monsters;
 using SObject = StardewValley.Object;
 
 namespace StardewModMaster.Testing;
@@ -171,6 +173,148 @@ internal sealed class TestContext
 
     /// <summary>Stops the scenario as skipped (it can't apply in this session).</summary>
     public void Skip(string why) => throw new ScenarioSkip(why);
+
+    // ---- Combat lab dials, fights, new day, screenshots (test API version 2) ----
+
+    private ModConfig? dialsBefore;
+    private int screenshotCount;
+
+    /// <summary>Sets the Combat lab dials for this scenario (Debug tools on); <see cref="RestoreAfterScenario"/> puts them back.</summary>
+    public void SetDials(int bossHealth, int bossDamage, int monsterHealth, int monsterDamage)
+    {
+        var cfg = S.Config;
+        if (dialsBefore == null)
+        {
+            dialsBefore = new ModConfig();
+            dialsBefore.CopyFrom(cfg);
+        }
+        cfg.DebugTools = true;
+        cfg.BossHealthPercent = bossHealth;
+        cfg.BossDamagePercent = bossDamage;
+        cfg.MonsterHealthPercent = monsterHealth;
+        cfg.MonsterDamagePercent = monsterDamage;
+        cfg.Normalize();
+        Step($"combat dials: boss health {cfg.BossHealthPercent}%, boss damage {cfg.BossDamagePercent}%, monster health {cfg.MonsterHealthPercent}%, monster damage {cfg.MonsterDamagePercent}%");
+        ApplyDialsHere();
+    }
+
+    /// <summary>Puts back what the scenario changed for the whole run: the Combat lab dials and Debug tools. Called by the runner when a scenario ends, however it ends.</summary>
+    public void RestoreAfterScenario()
+    {
+        screenshotCount = 0;
+        if (dialsBefore == null)
+            return;
+        S.Config.CopyFrom(dialsBefore);
+        dialsBefore = null;
+        try
+        {
+            ApplyDialsHere();
+        }
+        catch (Exception e)
+        {
+            Log($"couldn't put the monsters back on their dials: {e.Message}", LogLevel.Warn);
+        }
+    }
+
+    private void ApplyDialsHere()
+    {
+        if (Game1.currentLocation != null)
+            S.Combat.ApplyHealthDials(Game1.currentLocation);
+        if (Loc != Game1.currentLocation)
+            S.Combat.ApplyHealthDials(Loc);
+    }
+
+    public string FightJson(Monster boss) => S.Combat.Current(boss)?.ToJson() ?? "";
+
+    public string LastFightJson => S.Combat.Last?.ToJson() ?? "";
+
+    /// <summary>A fight bot for this boss (test API: Bot).</summary>
+    public FightBot Bot(Monster boss, string style, Func<IEnumerable<Point>>? danger = null)
+    {
+        if (boss == null)
+            throw new ArgumentNullException(nameof(boss), "Bot needs the boss to fight.");
+        var bot = new FightBot(FightBot.ParseStyle(style), danger: danger);
+        Step($"{bot.Style} fight bot against {boss.Name}");
+        return bot;
+    }
+
+    /// <summary>A screenshot into files/&lt;scenario&gt;/ on every run, optionally at a window size. Yield it.</summary>
+    public object Screenshot(string caption, int width = 0, int height = 0)
+    {
+        string folder = Scenario.Replace(':', '_');
+        string file = $"shot-{++screenshotCount:00}-{Screenshots.Slug(caption)}.png";
+        Step($"screenshot{(width > 0 && height > 0 ? $" at {width}x{height}" : "")}: {caption}");
+        Files.Add((Scenario, "files/" + folder + "/" + file));
+        return new ShotStep(caption, SettleTicks: 2, PauseTicks: 0)
+        {
+            Folder = Path.Combine(FilesDir.Length > 0 ? FilesDir : Path.GetTempPath(), folder),
+            FileName = file,
+            Width = width > 0 && height > 0 ? width : 0,
+            Height = width > 0 && height > 0 ? height : 0,
+        };
+    }
+
+    /// <summary>
+    /// The next day without saving (launched sessions only): every mod's DayEnding, the date one day on (season and year
+    /// roll over), tomorrow's mail delivered, 6:00 AM, every mod's DayStarted. Yield every step.
+    /// </summary>
+    public IEnumerable<object?> NewDay()
+    {
+        if (!Throwaway)
+            Skip("NewDay only runs in a session launched for the play-test (it moves the date; that session is never saved)");
+        var before = Game1.Date;
+        Step($"new day after {before.Localize()} (DayEnding, date, mail, DayStarted; never saved)");
+        CloseMenu();
+        RaiseSmapiEvent("DayEnding", "StardewModdingAPI.Events.DayEndingEventArgs");
+        yield return Wait.Ticks(2);
+
+        // The date, the way the game moves it overnight.
+        Game1.stats.DaysPlayed++;
+        Game1.dayOfMonth++;
+        if (Game1.dayOfMonth > 28)
+        {
+            Game1.dayOfMonth = 1;
+            if (Game1.season == Season.Winter)
+            {
+                Game1.season = Season.Spring;
+                Game1.year++;
+            }
+            else
+                Game1.season = (Season)((int)Game1.season + 1);
+        }
+        Game1.timeOfDay = 600;
+
+        // Tomorrow's mail, as the game delivers it overnight ("%&NL&%" marks a flag with no letter).
+        foreach (string mail in Player.mailForTomorrow.ToList())
+        {
+            if (mail.Contains("%&NL&%"))
+                Player.mailReceived.Add(mail.Replace("%&NL&%", ""));
+            else if (!Player.mailbox.Contains(mail))
+                Player.mailbox.Add(mail);
+        }
+        Player.mailForTomorrow.Clear();
+        Player.Stamina = Player.MaxStamina;
+
+        RaiseSmapiEvent("DayStarted", "StardewModdingAPI.Events.DayStartedEventArgs");
+        yield return Wait.Ticks(2);
+        Log($"new day: {before.Localize()} -> {Game1.Date.Localize()}");
+    }
+
+    /// <summary>Raises one of SMAPI's events for every mod, the way SMAPI does (its event manager, by reflection).</summary>
+    private void RaiseSmapiEvent(string name, string argsType)
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        var smapi = typeof(IModHelper).Assembly;
+        var coreType = smapi.GetType("StardewModdingAPI.Framework.SCore") ?? throw new InvalidOperationException("SMAPI's core wasn't found (SMAPI changed?)");
+        object core = coreType.GetProperty("Instance", all)?.GetValue(null) ?? throw new InvalidOperationException("SMAPI's core instance wasn't found");
+        object events = coreType.GetField("EventManager", all)?.GetValue(core) ?? throw new InvalidOperationException("SMAPI's event manager wasn't found");
+        object managed = events.GetType().GetField(name, all)?.GetValue(events) ?? throw new InvalidOperationException($"SMAPI has no {name} event");
+        var type = smapi.GetType(argsType) ?? throw new InvalidOperationException($"SMAPI has no {argsType}");
+        object args = Activator.CreateInstance(type, nonPublic: true)!;
+        var raise = managed.GetType().GetMethod("Raise", all, null, new[] { type }, null) ?? throw new InvalidOperationException($"SMAPI's {name} can't be raised");
+        Log($"raising {name} for every mod");
+        raise.Invoke(managed, new[] { args });
+    }
 
     /// <summary>A run argument for the scenario now running, or null.</summary>
     public string? Arg(string name) => Args.Get(Scenario, name);

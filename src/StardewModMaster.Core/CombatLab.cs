@@ -114,6 +114,123 @@ public sealed class FightRecord
         return string.Join(",", cells.Select(Csv));
     }
 
+    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    /// <summary>
+    /// The fight as JSON for play-tests (the test API's FightJson): boss, result, seconds, damage dealt, dials, every hit,
+    /// and hits grouped by attack with raw and taken damage. <see cref="FromJson"/> reads it back.
+    /// </summary>
+    public string ToJson() => System.Text.Json.JsonSerializer.Serialize(new FightJsonData
+    {
+        BossId = BossId,
+        BossName = BossName,
+        Location = Location,
+        Difficulty = Difficulty,
+        Result = Result,
+        Seconds = Math.Round(Seconds, 2),
+        BossMaxHealth = BossMaxHealth,
+        PlayerMaxHealth = PlayerMaxHealth,
+        Weapon = Weapon,
+        DamageDealt = DamageDealt,
+        HitsLanded = HitsLanded,
+        DamageTaken = DamageTaken,
+        Fainted = Fainted,
+        Dials = new FightJsonDials { BossHealth = BossHealthPercent, BossDamage = BossDamagePercent, MonsterDamage = MonsterDamagePercent },
+        HitsByAttack = Hits.GroupBy(h => h.Source).Select(g => new FightJsonAttack
+        {
+            Attack = g.Key,
+            Count = g.Count(),
+            Raw = g.Sum(h => h.Raw),
+            Taken = g.Sum(h => h.Taken),
+            Blocked = g.Count(h => h.Blocked),
+        }).OrderByDescending(a => a.Raw).ToList(),
+        Hits = Hits.Select(h => new FightJsonHit { AtSeconds = Math.Round(h.AtSeconds, 2), Source = h.Source, Raw = h.Raw, Taken = h.Taken, Blocked = h.Blocked }).ToList(),
+    }, JsonOptions);
+
+    /// <summary>Reads <see cref="ToJson"/> back. Null if it isn't a fight.</summary>
+    public static FightRecord? FromJson(string json)
+    {
+        try
+        {
+            var d = System.Text.Json.JsonSerializer.Deserialize<FightJsonData>(json, JsonOptions);
+            if (d == null)
+                return null;
+            var r = new FightRecord
+            {
+                BossId = d.BossId,
+                BossName = d.BossName,
+                Location = d.Location,
+                Difficulty = d.Difficulty,
+                BossHealthPercent = d.Dials.BossHealth,
+                BossDamagePercent = d.Dials.BossDamage,
+                MonsterDamagePercent = d.Dials.MonsterDamage,
+                PlayerMaxHealth = d.PlayerMaxHealth,
+                Weapon = d.Weapon,
+                BossMaxHealth = d.BossMaxHealth,
+                Seconds = d.Seconds,
+                DamageDealt = d.DamageDealt,
+                HitsLanded = d.HitsLanded,
+                Fainted = d.Fainted,
+                Result = d.Result,
+            };
+            r.Hits.AddRange(d.Hits.Select(h => new FightHit(h.AtSeconds, h.Source, h.Raw, h.Taken, h.Blocked)));
+            return r;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed class FightJsonData
+    {
+        public string BossId { get; set; } = "";
+        public string BossName { get; set; } = "";
+        public string Location { get; set; } = "";
+        public string Difficulty { get; set; } = "?";
+        public string Result { get; set; } = "";
+        public double Seconds { get; set; }
+        public int BossMaxHealth { get; set; }
+        public int PlayerMaxHealth { get; set; }
+        public string Weapon { get; set; } = "";
+        public int DamageDealt { get; set; }
+        public int HitsLanded { get; set; }
+        public int DamageTaken { get; set; }
+        public int Fainted { get; set; }
+        public FightJsonDials Dials { get; set; } = new();
+        public List<FightJsonAttack> HitsByAttack { get; set; } = new();
+        public List<FightJsonHit> Hits { get; set; } = new();
+    }
+
+    private sealed class FightJsonDials
+    {
+        public int BossHealth { get; set; } = 100;
+        public int BossDamage { get; set; } = 100;
+        public int MonsterDamage { get; set; } = 100;
+    }
+
+    private sealed class FightJsonAttack
+    {
+        public string Attack { get; set; } = "";
+        public int Count { get; set; }
+        public int Raw { get; set; }
+        public int Taken { get; set; }
+        public int Blocked { get; set; }
+    }
+
+    private sealed class FightJsonHit
+    {
+        public double AtSeconds { get; set; }
+        public string Source { get; set; } = "";
+        public int Raw { get; set; }
+        public int Taken { get; set; }
+        public bool Blocked { get; set; }
+    }
+
     private static string Csv(string cell) =>
         cell.IndexOfAny(new[] { ',', '"', '\n' }) >= 0 ? "\"" + cell.Replace("\"", "\"\"") + "\"" : cell;
 }

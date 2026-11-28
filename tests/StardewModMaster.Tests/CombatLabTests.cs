@@ -110,6 +110,39 @@ public class FightRecordTests
     }
 
     [Fact]
+    public void FightJsonRoundTrips()
+    {
+        var r = Sample();
+        string json = r.ToJson();
+        var back = FightRecord.FromJson(json)!;
+        Assert.Equal(json, back.ToJson());
+        Assert.Equal("Mudmaw", back.BossId);
+        Assert.Equal("Defeated", back.Result);
+        Assert.Equal(92.4, back.Seconds);
+        Assert.Equal(126, back.DamageDealt);
+        Assert.Equal(70, back.BossHealthPercent);
+        Assert.Equal(4, back.Hits.Count);
+        Assert.Equal(19, back.DamageTaken);
+        Assert.Null(FightRecord.FromJson("{ nope"));
+    }
+
+    [Fact]
+    public void FightJsonGroupsHitsByAttackWithRawAndTaken()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(Sample().ToJson());
+        var root = doc.RootElement;
+        Assert.Equal("Mudmaw", root.GetProperty("bossId").GetString());
+        Assert.Equal(19, root.GetProperty("damageTaken").GetInt32());
+        var flop = root.GetProperty("hitsByAttack").EnumerateArray().First(a => a.GetProperty("attack").GetString() == "belly-flop");
+        Assert.Equal(2, flop.GetProperty("count").GetInt32());
+        Assert.Equal(16, flop.GetProperty("raw").GetInt32());
+        Assert.Equal(15, flop.GetProperty("taken").GetInt32());
+        var adds = root.GetProperty("hitsByAttack").EnumerateArray().First(a => a.GetProperty("attack").GetString() == "adds (Green Slime)");
+        Assert.Equal(1, adds.GetProperty("blocked").GetInt32());
+        Assert.Equal(50, root.GetProperty("dials").GetProperty("bossDamage").GetInt32());
+    }
+
+    [Fact]
     public void ReportSaysWhatHappened()
     {
         var r = Sample();

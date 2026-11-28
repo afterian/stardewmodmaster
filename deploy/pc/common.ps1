@@ -90,6 +90,48 @@ function Add-PendingSelfTest([string]$Name, [hashtable]$Run) {
   $Run | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $Global:SMMDir "selftest-pending-$Name.json") -Encoding UTF8
 }
 
+# ---- Play-test requests (pick-up-requests.ps1): an issue with the "play-test" label holding one JSON object.
+
+# Reads a request's JSON out of an issue's text. Returns Only, Args, Minutes (1-120), Pack, or Error.
+function Read-PlayTestRequest([string]$Body) {
+  $start = $Body.IndexOf("{"); $end = $Body.LastIndexOf("}")
+  if ($start -lt 0 -or $end -le $start) { return @{ Error = "there's no JSON object in it." } }
+  try { $j = $Body.Substring($start, $end - $start + 1) | ConvertFrom-Json -ErrorAction Stop } catch { return @{ Error = "its JSON doesn't parse ($($_.Exception.Message))." } }
+  $only = if ($j.only) { ([string]$j.only).Trim() } else { "" }
+  if (-not $only) { return @{ Error = "it has no ""only"" (which scenarios to run, e.g. ""baddies:*"")." } }
+  if ($only.Length -gt 400 -or $only -notmatch '^[A-Za-z0-9:*,._\- ]+$') { return @{ Error = """only"" may hold scenario ids, ':', '*', ',' and '-' only." } }
+  $testArgs = if ($j.args) { ([string]$j.args).Trim() } else { "" }
+  if ($testArgs.Length -gt 500 -or $testArgs -match '[\r\n"`]') { return @{ Error = """args"" must be one line of name=value pairs, without quotes." } }
+  $minutes = 30
+  if ($null -ne $j.minutes) {
+    $m = 0
+    if (-not [int]::TryParse([string]$j.minutes, [ref]$m) -or $m -lt 1 -or $m -gt 120) { return @{ Error = """minutes"" must be a whole number from 1 to 120." } }
+    $minutes = $m
+  }
+  $pack = if ($null -ne $j.pack) { [bool]$j.pack } else { $true }
+  return @{ Only = $only; Args = $testArgs; Minutes = $minutes; Pack = $pack }
+}
+
+function Add-RequestComment([string]$Repo, [int]$Number, [string]$Text) {
+  try { Invoke-GhApi POST "repos/$Repo/issues/$Number/comments" @{ body = "$Text`n`n_Posted by the Mod Master PC watcher._" } | Out-Null } catch { }
+}
+
+# After a request's run: the result line and links to its report and files, then close the issue.
+function Complete-PlayTestRequest($Run, [int]$Code) {
+  $repo = $Run.RequestRepo; $n = [int]$Run.Request
+  $report = Join-Path $Global:SMMDir "selftest\report.txt"
+  $line = if (Test-Path $report) { (Get-Content $report | Where-Object { $_ -like "SMM-SELFTEST RESULT:*" } | Select-Object -First 1) } else { $null }
+  if (-not $line) { $line = "SMM-SELFTEST RESULT: FAIL (no report; exit code $Code)" }
+  $failed = if (Test-Path $report) { @(Get-Content $report | Where-Object { $_ -like "[[]FAIL]*" -or $_ -like "[[]CRASH]*" -or $_ -like "    x *" } | Select-Object -First 25) } else { @() }
+  $sha = [string]$Run.Sha
+  $short = if ($sha.Length -ge 7) { $sha.Substring(0, 7) } else { $sha }
+  $base = "https://github.com/$repo/releases/download/selftest-results/$($Run.Name)-$short"
+  $text = "**$line**`n`nReport: $base.txt`nFiles (report.json, logs, screenshots): $base.zip"
+  if ($failed.Count -gt 0) { $text += "`n`n``````n$($failed -join "`n")`n``````" }
+  Add-RequestComment $repo $n $text
+  try { Invoke-GhApi PATCH "repos/$repo/issues/$n" @{ state = "closed" } | Out-Null } catch { }
+}
+
 function Test-GameOpen { [bool](Get-Process -Name "StardewModdingAPI", "Stardew Valley" -ErrorAction SilentlyContinue) }
 
 # Upload under a temporary name, delete the old zip, then rename, so a Deck never sees a release without a zip.

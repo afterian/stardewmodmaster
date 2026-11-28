@@ -96,4 +96,56 @@ public class PlayTestIdsTests
         Assert.Equal("a=b", a.Get("x", "expr"));
         Assert.Equal(0, PlayTestArgs.Parse("").Count);
     }
+
+    private static readonly string[] Baddies =
+    {
+        "baddies:mine-mudmaw", "baddies:mine-rootmother", "baddies:mudmaw-spawn", "baddies:rootmother-spawn",
+        "baddies:mudmaw-kill", "baddies:world-bartholomew", "baddies-floor10",
+    };
+
+    [Theory]
+    [InlineData("baddies:mine-*", "baddies:mine-mudmaw,baddies:mine-rootmother")]
+    [InlineData("baddies:*-spawn", "baddies:mudmaw-spawn,baddies:rootmother-spawn")]
+    [InlineData("baddies:mudmaw-*", "baddies:mudmaw-spawn,baddies:mudmaw-kill")]
+    [InlineData("*mudmaw*", "baddies:mine-mudmaw,baddies:mudmaw-spawn,baddies:mudmaw-kill")]
+    [InlineData("baddies*", "baddies:mine-mudmaw,baddies:mine-rootmother,baddies:mudmaw-spawn,baddies:rootmother-spawn,baddies:mudmaw-kill,baddies:world-bartholomew,baddies-floor10")]
+    [InlineData("baddies:*-*-*", "")]
+    public void StarAnywhereIsAGlob(string pattern, string expected)
+    {
+        var s = ScenarioSelector.Parse(pattern);
+        Assert.Equal(expected, string.Join(",", Baddies.Where(id => s.Picks(id))));
+    }
+
+    [Fact]
+    public void GlobsStillNeedExactNamesForOnlyWhenNamedOnes()
+    {
+        Assert.False(ScenarioSelector.Parse("baddies:mine-*").Picks("baddies:mine-deepheart", onlyWhenNamed: true));
+        Assert.True(ScenarioSelector.Parse("baddies:mine-deepheart").Picks("baddies:mine-deepheart", onlyWhenNamed: true));
+    }
+
+    [Fact]
+    public void GlobsThatMatchNothingAreReported()
+    {
+        var s = ScenarioSelector.Parse("baddies:mine-*,baddies:elite-*,baddies:*-wake");
+        Assert.Equal(new[] { "baddies:elite-*", "baddies:*-wake" }, s.Unmatched(Baddies));
+    }
+
+    [Fact]
+    public void GlobCharactersOtherThanStarAreLiteral()
+    {
+        Assert.False(ScenarioSelector.Matches("baddies:mine.mudmaw", "baddies:mine-mudmaw"));
+        Assert.False(ScenarioSelector.Matches("baddies:mine-?", "baddies:mine-a"));
+        Assert.True(ScenarioSelector.Matches("BADDIES:MINE-*", "baddies:mine-mudmaw"));
+    }
+
+    [Theory]
+    [InlineData(3, 0, 0, 0, "PASS")]
+    [InlineData(3, 0, 0, 2, "PASS")]
+    [InlineData(3, 1, 0, 0, "FAIL")]
+    [InlineData(3, 0, 1, 0, "FAIL")]
+    [InlineData(0, 0, 0, 4, "SKIP")]
+    [InlineData(0, 1, 0, 4, "FAIL")]
+    [InlineData(0, 0, 0, 0, "FAIL")]
+    public void RunResultRule(int passed, int failed, int crashed, int skipped, string expected) =>
+        Assert.Equal(expected, PlayTestResult.Of(passed, failed, crashed, skipped));
 }

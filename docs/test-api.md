@@ -78,8 +78,8 @@ Rules:
 
 ## 3. Run them and read the result
 
-**From your mod:** `tests.Run("pet-cat,feed")` (or `""` for all of yours, or another mod's `"baddies:*"`, or Mod Master's
-own `"pack"`). It returns `""` when the run started, or why not: `load a save first`, `a play-test is already running`,
+**From your mod:** `tests.Run("pet-cat,feed")` (or `""` for all of yours, a group such as `"mine-*"` or `"*-spawn"`,
+another mod's `"baddies:*"`, or Mod Master's own `"pack"`). It returns `""` when the run started, or why not: `load a save first`, `a play-test is already running`,
 `no scenario matches 'pet-kat' (known: ...)`.
 
 `onEvent` hears each thing the moment it happens:
@@ -93,6 +93,9 @@ CRASH meow:feed: NullReferenceException: Object reference not set ... at step 'f
 <full stack trace>
 END meow:pet-cat fail 1.3s
 ```
+
+Every scenario sends `START` first and `END` last, whatever happens to it (a launched-only scenario skipped in a normal
+session too: `START ...` then `END meow:x skip 0.0s - runs only in a session launched for the self-test`).
 
 `onDone` gets the whole result as JSON (also in `tests.LastResultJson`, and in `report.json` beside the report):
 
@@ -109,21 +112,85 @@ END meow:pet-cat fail 1.3s
 }
 ```
 
+`result` is `PASS` (nothing failed or crashed, at least one passed), `FAIL` (something failed or crashed, or no scenario
+ran at all) or `SKIP` (every scenario was skipped, nothing failed: e.g. launched-only ones run from the console). A
+scenario's `status` is `pass`, `fail`, `crash` or `skip`. On the PC, `SKIP` exits with code 0 like `PASS`.
+
 **From the SMAPI console:** `smm_selftest list` shows every scenario with the mod that added it; `smm_selftest meow:*`
 runs all of Meow's.
 
+**Picking scenarios:** a comma-separated list of ids and globs. `*` anywhere stands for any run of characters:
+`baddies:*` (one mod's), `baddies:mine-*` (a group), `baddies:*-spawn`, `*` (everything). A scenario added with
+`onlyWhenNamed: true` runs only when its exact id is named, never through a glob. A pattern that matches nothing is
+reported (`Run` returns why; the console and the PC log say so).
+
 **On the PC, in a throwaway session (never saved):** `deploy\selftest.bat -Pack -Only meow:* -TestArgs "cats=3"`.
-`-AddMods C:\path\StardewMeow.zip` tests a build that isn't in the pack yet. The report and `report.json` land in
+The report and `report.json` land in
 `%LOCALAPPDATA%\StardewModMaster\selftest\`, with attached files under `files\`.
 
 **On every build:** set the mod's `"selftest"` in this repo's `deploy/mods.json` to include its own scenarios, e.g.
 `"selftest": "startup,pack,meow:*"`. With watcher self-tests on, the result is a `pc-selftest` tick or cross on the commit
-and `<mod>-<commit>.txt/.zip` on the `selftest-results` release (see [testing.md](testing.md)).
+and `<mod>-<commit>.txt/.zip` on the `selftest-results` release (see [testing.md](testing.md)). `selftestMinutes` (up to 120)
+is how long that run may take.
+
+**From anywhere (Claude in the cloud, or you on your phone):** open an issue in this repo with the label `play-test`
+holding one JSON object; the PC runs it the next time the game is closed and answers on the issue. See
+[testing.md](testing.md#start-a-play-test-from-anywhere).
+
+## API version 2: fights, dials, days and screenshots
+
+Check `tests.ApiVersion >= 2` before using these. Your copy of the file needs them too (copy the new file in).
+
+| Member | What it does | Example |
+|---|---|---|
+| `IFightBot Bot(Monster boss, string style, Func<IEnumerable<Point>>? danger = null)` | A fight bot that plays like a person (real walking speed, the game's collisions, swings through the tool button). Styles: `Dodger` (walks out of every danger zone, swings when the boss is open), `Statue` (never moves, takes every hit), `Average` (late reactions, missed swings). `danger` gives the tiles the current attack will hit, asked every tick; without it the bot reads Stardew Baddies' `ZoneTiles` tag. An unknown style throws an `ArgumentException` listing the styles. | `var bot = t.Bot(boss, "Dodger", () => MyZones(boss));` |
+| `IFightBot.Tick()`, `Style`, `Doing`, `Swings`, `TicksInDanger`, `AttacksSeen` | Call `Tick()` once per tick; read what it did. `AttacksSeen` comes from Baddies' `Attack` tag. | `while (boss.Health > 0) { bot.Tick(); yield return t.WaitTicks(1); }` |
+| `void SetDials(int bossHealth, int bossDamage, int monsterHealth, int monsterDamage)` | Combat lab dials in percent; turns Debug tools on. Everything goes back when the scenario ends, even after a failure or crash. Health dials apply to live monsters at once. | `t.SetDials(100, 0, 100, 100); // bosses can't hurt you` |
+| `string FightJson(Monster boss)` | The fight so far with that boss as JSON (needs Debug tools: `SetDials` turns it on); `""` if none. | `t.Check("no hits", JsonDocument.Parse(t.FightJson(boss)).RootElement.GetProperty("damageTaken").GetInt32() == 0);` |
+| `string LastFightJson` | The last finished boss fight, same shape. | `var fight = t.LastFightJson;` |
+| `IEnumerable<object?> NewDay()` | The next day without saving (launched sessions only; the scenario is skipped otherwise): every mod's DayEnding, the date moves one day (season and year roll over), tomorrow's mail goes in the mailbox, 6:00 AM, every mod's DayStarted. The save is never written. It doesn't run the game's own overnight world update (crops, animals, weather). | `foreach (var s in t.NewDay()) yield return s;` |
+| `object Screenshot(string caption, int width = 0, int height = 0)` | A PNG of the screen (world, HUD, menus) in `files/<scenario>/` on every run, listed in the result's `files` and uploaded with PC runs. No pause. A size resizes the game window for the shot and puts it back (windowed mode; full screen keeps the screen's size). | `yield return t.Screenshot("boss at half health", 1280, 800); // Steam Deck` |
+
+Fight JSON:
+
+```json
+{
+  "bossId": "Mudmaw", "bossName": "Mudmaw, the Bog Slime", "location": "UndergroundMine10", "difficulty": "Normal",
+  "result": "Defeated", "seconds": 92.4, "bossMaxHealth": 225, "playerMaxHealth": 100, "weapon": "Rusty Sword",
+  "damageDealt": 225, "hitsLanded": 31, "damageTaken": 19, "fainted": 0,
+  "dials": { "bossHealth": 100, "bossDamage": 100, "monsterDamage": 100 },
+  "hitsByAttack": [ { "attack": "belly-flop", "count": 2, "raw": 16, "taken": 15, "blocked": 0 } ],
+  "hits": [ { "atSeconds": 10, "source": "belly-flop", "raw": 8, "taken": 8, "blocked": false } ]
+}
+```
+
+`result` is empty while the fight goes, then `Defeated`, `Fainted`, `Left the fight` or `Gone` (the boss vanished). `raw` is the hit before the damage dial,
+`taken` what the player lost.
 
 ## Arguments
 
 `tests.Run(..., args: "cats=3;meow:pet-cat.slow=1")` or `-TestArgs` on the PC. Read them in a scenario with
 `t.Arg("cats")` (null if not given). `meow:pet-cat.slow=1` is for that scenario only; `cats=3` for every scenario.
+
+## Multiplayer (not yet)
+
+One game process is one player, so a play-test can't have a second farmer yet. How it would work, when it's needed:
+
+1. **Host:** the launched session (never saved) on the PC starts a co-op game from the save: `Game1.multiplayerMode = 2`
+   and the LAN server (Lidgren) instead of Steam/Galaxy, so no Steam account or invite is needed.
+2. **Farmhand:** `selftest.ps1` starts a second Stardew process with its own Mods folder, `SMM_SELFTEST_ROLE=farmhand`
+   and `SMM_SELFTEST_JOIN=127.0.0.1`. Steam won't start the same game twice, so the second copy runs through SMAPI
+   directly with its own `--mods-path` and a separate settings and saves folder (`StardewValley` app data), or on a
+   second computer or a Deck on the LAN.
+3. **Scenarios:** a scenario runs on both; `IPlayTest.Role` ("host" or "farmhand") says which. The two sides meet at
+   named barriers (`yield return t.Sync("boss-spawned")`), sent as SMAPI mod messages, so checks happen in step:
+   the host spawns the boss, the farmhand checks it sees the same pose, zones and HUD, takes a hit, and so on.
+4. **Results:** the farmhand writes its own report; the host waits for it (with a time limit) and merges it into one
+   `report.json`, its checks marked `farmhand`.
+
+Not done yet because it doubles the PC's load (two games), needs the LAN server path to work without Steam on the
+user's machine, and needs a way to keep the second window from taking focus. Until then, the multiplayer rows in the
+Baddies plan (M1-M6) are manual checks.
 
 ## Keeping the API stable
 

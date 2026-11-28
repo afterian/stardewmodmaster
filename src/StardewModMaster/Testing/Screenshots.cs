@@ -17,7 +17,7 @@ internal sealed class Screenshots
 {
     private readonly IModHelper helper;
     private readonly IMonitor monitor;
-    private (string File, string Caption)? pending;
+    private (string File, string Caption, string? Folder)? pending;
 
     public Screenshots(IModHelper helper, IMonitor monitor)
     {
@@ -34,13 +34,14 @@ internal sealed class Screenshots
 
     public bool Busy => pending != null;
 
-    public void Request(string caption)
+    /// <summary>Takes a shot on the next frame: into the slow-run folder, or into <paramref name="folder"/> as <paramref name="file"/>.</summary>
+    public void Request(string caption, string? folder = null, string? file = null)
     {
-        string file = $"{Taken.Count + 1:00}-{Slug(caption)}.png";
-        pending = (file, caption);
+        file ??= $"{Taken.Count + 1:00}-{Slug(caption)}.png";
+        pending = (file, caption, folder);
     }
 
-    private static string Slug(string s)
+    public static string Slug(string s)
     {
         var chars = new List<char>();
         foreach (char ch in s.ToLowerInvariant())
@@ -106,10 +107,12 @@ internal sealed class Screenshots
                 result[i].A = 255;
             using var tex = new Texture2D(device, outW, outH);
             tex.SetData(result);
-            Directory.CreateDirectory(Folder);
-            using var stream = File.Create(Path.Combine(Folder, shot.File));
+            string folder = shot.Folder ?? Folder;
+            Directory.CreateDirectory(folder);
+            using var stream = File.Create(Path.Combine(folder, shot.File));
             tex.SaveAsPng(stream, outW, outH);
-            Taken.Add(shot);
+            if (shot.Folder == null)
+                Taken.Add((shot.File, shot.Caption));
             monitor.Log($"[self-test] screenshot {shot.File} ({outW}x{outH}; world from {worldFrom}; {uiFrom}; menu {Game1.activeClickableMenu?.GetType().Name ?? "none"}): {shot.Caption}", LogLevel.Debug);
         }
         catch (Exception ex)

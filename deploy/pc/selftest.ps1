@@ -17,7 +17,7 @@
 # With -Publish (the watcher uses it) the result is a pc-selftest tick or cross on the commit, and the report,
 # logs, fight log and screenshots go to this repo's "selftest-results" release (see docs/testing.md).
 #
-# Exit code: 0 all passed, 1 something failed, 2 couldn't run (timeout, build failed), 3 the game is open (try later).
+# Exit code: 0 all passed (or all skipped), 1 something failed, 2 couldn't run (timeout, build failed), 3 the game is open (try later).
 # Windows PowerShell 5.1.
 param(
   [string]$Source = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
@@ -33,7 +33,8 @@ param(
   [string]$Commit = "",          # with -Publish: the commit to mark
   [string]$StatusRepo = "",      # with -Publish: the repo that commit is in (default: Mod Master's)
   [string]$ResultName = "StardewModMaster",   # with -Publish: name of the results on the selftest-results release
-  [switch]$Publish,              # set a pc-selftest tick/cross on the commit
+  [switch]$Publish,              # set a pc-selftest tick/cross on the commit and upload the results
+  [switch]$NoStatus,             # with -Publish: upload the results but leave the commit's tick alone (play-test requests)
   [ValidateSet("", "on", "off")][string]$Watcher = ""
 )
 $ErrorActionPreference = "Continue"
@@ -152,7 +153,8 @@ if ((Test-Path $report) -and ((Get-Item $report).LastWriteTime -ge $started)) {
   Write-Host $text
   $line = ($text -split "`n" | Where-Object { $_ -like "SMM-SELFTEST RESULT:*" } | Select-Object -First 1)
   if ($line) { $summary = $line.Trim() }
-  $code = if ($line -like "*RESULT: PASS*") { 0 } else { 1 }
+  # SKIP: every scenario was skipped (none failed); not a failure.
+  $code = if ($line -like "*RESULT: PASS*" -or $line -like "*RESULT: SKIP*") { 0 } else { 1 }
   $crash = Join-Path $work "selftest-crash.txt"
   if (Test-Path $crash) { Write-Host "Where it stopped (also in $crash):" -ForegroundColor Yellow; Get-Content $crash | Select-Object -First 40 | Write-Host }
   # SMAPI errors from any mod, so a pack problem shows up here too.
@@ -175,7 +177,7 @@ if ($Publish) {
   if (-not $sha) { $sha = (git -C $Source rev-parse HEAD).Trim() }
   $state = if ($code -eq 0) { "success" } else { "failure" }
   $on = if ($StatusRepo) { $StatusRepo } else { $s.Repo }
-  Set-CommitStatus $on $sha $state $(if ($code -eq 0) { "Play-test passed. $summary" } else { "Play-test failed. $summary" }) "pc-selftest"
+  if (-not $NoStatus) { Set-CommitStatus $on $sha $state $(if ($code -eq 0) { "Play-test passed. $summary" } else { "Play-test failed. $summary" }) "pc-selftest" }
   Publish-SelfTestResults $s.Repo $sha $ResultName $work $mods
 }
 

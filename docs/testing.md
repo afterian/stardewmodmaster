@@ -17,7 +17,7 @@ report and quits **without saving**. Exit code 0 = all passed, 1 = something fai
 
 - `-Pack` adds every other mod of the pack from the `test-latest` release, so the run checks they all load
   and work together.
-- `-Only pack,online` (another mod's own: `-Only meow:*`), `-TestArgs "cats=3"`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-Online` (check the connection even though the script, not Steam, starts the game), `-TimeoutMinutes 6`.
+- `-Only pack,online` (another mod's own: `-Only meow:*`; a group: `-Only "baddies:mine-*"`), `-TestArgs "cats=3"`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-Online` (check the connection even though the script, not Steam, starts the game), `-TimeoutMinutes 6`.
 - `-Watcher on` makes the PC build watcher play-test each new build (a `pc-selftest` tick or cross on GitHub).
 
 **In a game you're playing (PC or Deck):** turn on **Debug tools** in the Mod Master settings (F8 or both
@@ -50,6 +50,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | baddies-hits | The Statue bot takes every attack: each attack's damage matches the boss file times one shared difficulty scale, and the same attack always does the same damage |
 | baddies-kill | The Average bot fights Mudmaw at real health with a Rusty Sword (logs the kill time; warns past 4 min): the second phase starts near half health with its roar and adds; the kill says Defeated, frees the chest, drops Mudmaw's core; it stays beaten the same day and is back the next day (BossRespawn Daily) |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
+| test-api | The test API's version 2 members as another mod sees them: dials set and put back, a screenshot saved on a normal run, the fight bot's styles (an unknown one is an error); launched sessions: a new day moves the date, delivers tomorrow's mail, runs DayStarted once and writes no save |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.
 
@@ -76,6 +77,30 @@ fight-log.csv, screenshots), plus `<mod>-latest.*`. The newest 40 runs are kept.
 
 Reading them from a cloud session: `gh api repos/afterian/stardewmodmaster/releases/tags/selftest-results --jq '.assets[]|.name+" "+.url'`,
 then `gh api -H "Accept: application/octet-stream" <asset url> > report.txt`.
+
+## Start a play-test from anywhere
+
+Claude in a cloud session (or you, from GitHub on your phone) can ask the PC for a run: open an issue in this repo with
+the label `play-test` whose text holds one JSON object.
+
+```bash
+gh api repos/afterian/stardewmodmaster/issues -f title="Play-test: Baddies mine bosses" -f 'labels[]=play-test' \
+  -f body='{ "only": "baddies:mine-*", "args": "bosses=Mudmaw", "minutes": 45, "pack": true }'
+```
+
+- `only` (required): scenario ids and globs, as `-Only` (`baddies:*`, `baddies:mine-*`, `startup,pack`).
+- `args`: run arguments, as `-TestArgs` (`name=value;scenario.name=value`, one line, no quotes).
+- `minutes`: the time limit, 1 to 120 (default 30). `pack`: add the rest of the pack (default true).
+
+Within a minute the watcher labels it `play-test-queued` and says so on the issue. The run waits in the same queue as the
+build play-tests, so it starts **only while the game is closed** and only while watcher self-tests are on
+(`deploy\selftest.bat -Watcher on`). When it's done, the watcher comments with the result line, the failed checks, and
+links to `request-<issue>-<commit>.txt` and `.zip` on the `selftest-results` release, then closes the issue. A request
+that doesn't parse gets a comment saying why and is closed. It never sets a tick on a commit.
+
+Only issues opened by the repo's owner count, and a request only picks scenarios, arguments and a time limit for the
+mods already in the pack: it never brings code to the PC. Read the answer with
+`gh api repos/afterian/stardewmodmaster/issues/<n>/comments --jq '.[-1].body'`.
 
 ## Combat lab (tuning Stardew Baddies)
 
