@@ -27,7 +27,7 @@ public static class PlayTestCoverage
         F("setting:AutoPetAnimals", "Unpetted animals get petted in the morning; off leaves them", "morning", "morning-farm"),
         F("setting:FillPetBowls", "Every pet bowl on the farm is full after the morning pass", "morning-farm"),
         F("setting:NoFenceDecay", "A worn fence is repaired to full in the morning; off leaves it", "morning", "morning-farm"),
-        F("setting:WaterCropsEachMorning", "Dry crops get watered in the morning; off (default) leaves them", "morning"),
+        F("setting:WaterCropsEachMorning", "Dry crops get watered in the morning; off leaves them", "morning"),
         F("setting:AutoPetterAtKrobus", "Krobus's shop sells the Auto-Petter for 200,000g, and buying one works; off takes it out", "krobus-shop"),
         F("setting:SkullCavernElevator", "Going into the Skull Cavern opens the elevator with every stop reached (every 5 to 100, then every 50); a stop rides down to that level; off opens nothing", "skull-elevator"),
         F("setting:DebugTools", "Debug report is written with the pack, online and error details", "report"),

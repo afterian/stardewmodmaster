@@ -51,9 +51,19 @@ public class SettingsCatalogTests
     }
 
     [Fact]
+    public void MorningChoresAreOffByDefault()
+    {
+        var c = new ModConfig();
+        Assert.False(c.AutoPetAnimals || c.FillPetBowls || c.NoFenceDecay || c.WaterCropsEachMorning);
+        c = new ModConfig { AutoPetAnimals = true, FillPetBowls = true, NoFenceDecay = true, WaterCropsEachMorning = true };
+        c.TurnChoresOff();
+        Assert.False(c.AutoPetAnimals || c.FillPetBowls || c.NoFenceDecay || c.WaterCropsEachMorning);
+    }
+
+    [Fact]
     public void ResetCopiesEveryDefault()
     {
-        var c = new ModConfig { SpeedBonus = 4, AutoPetAnimals = false, WaterCropsEachMorning = true, MenuKey = "F2" };
+        var c = new ModConfig { SpeedBonus = 4, AutoPetAnimals = true, WaterCropsEachMorning = true, MenuKey = "F2" };
         c.CopyFrom(new ModConfig());
         var d = new ModConfig();
         foreach (var p in typeof(ModConfig).GetProperties())

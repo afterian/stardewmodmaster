@@ -17,15 +17,15 @@ public sealed class ModConfig
     public bool SkullCavernElevator { get; set; } = true;
 
     /// <summary>Every morning, pet all farm animals that nobody has petted yet (like the Auto-Petter).</summary>
-    public bool AutoPetAnimals { get; set; } = true;
+    public bool AutoPetAnimals { get; set; } = false;
 
     /// <summary>Every morning, fill every pet water bowl.</summary>
-    public bool FillPetBowls { get; set; } = true;
+    public bool FillPetBowls { get; set; } = false;
 
     /// <summary>Fences never fall apart: every morning they are repaired to full health.</summary>
-    public bool NoFenceDecay { get; set; } = true;
+    public bool NoFenceDecay { get; set; } = false;
 
-    /// <summary>Every morning, water every tilled tile that has a crop. Off by default (it skips a big chore).</summary>
+    /// <summary>Every morning, water every tilled tile that has a crop.</summary>
     public bool WaterCropsEachMorning { get; set; } = false;
 
     /// <summary>Krobus sells the Auto-Petter (200,000g) in his shop in the sewers.</summary>
@@ -59,6 +59,17 @@ public sealed class ModConfig
 
     /// <summary>After each boss fight: a summary on screen and a line in fight-log.csv.</summary>
     public bool FightReports { get; set; } = true;
+
+    /// <summary>
+    /// The 2026-11-28 change of defaults: the morning chores (pet animals, fill pet bowls, fences never
+    /// break, water crops) start off. Applied once to configs made before it (see ModEntry).
+    /// </summary>
+    public const string ChoresOffMarker = "defaults-2026-11-28-chores-off";
+
+    public void TurnChoresOff()
+    {
+        AutoPetAnimals = FillPetBowls = NoFenceDecay = WaterCropsEachMorning = false;
+    }
 
     /// <summary>Puts every value back inside its allowed range (a hand-edited config.json can hold anything).</summary>
     public bool Normalize()

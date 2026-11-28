@@ -33,6 +33,16 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         config = helper.ReadConfig<ModConfig>();
+        // Once per PC/Deck: the morning chores became off by default, so turn them off in older configs too.
+        // The marker is kept outside the mod folder, which the Deck launcher replaces on every update.
+        // (Not in a play-test session, whose separate Mods folder has its own config.)
+        if (System.Environment.GetEnvironmentVariable("SMM_SELFTEST") != "1" && helper.Data.ReadGlobalData<string>(ModConfig.ChoresOffMarker) == null)
+        {
+            config.TurnChoresOff();
+            helper.WriteConfig(config);
+            helper.Data.WriteGlobalData(ModConfig.ChoresOffMarker, "done");
+            Monitor.Log("Turned the morning chores off (new defaults); switch them back on in the Mod Master menu if you want them.", LogLevel.Info);
+        }
         if (config.Normalize())
             helper.WriteConfig(config);
         ParseMenuKey();
