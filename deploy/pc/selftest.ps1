@@ -21,8 +21,8 @@ param(
   [int]$TimeoutMinutes = 6,
   [string]$Save = "",            # save folder name; default: the most recently played save
   [string]$Only = "",            # comma-separated scenario IDs; default: all
-  [switch]$Slow,
-  [switch]$Online,               # check Steam's online services even though Steam doesn't start the game here                 # pause and take a screenshot at each shown step (selftest\shots)
+  [switch]$Slow,                 # pause and take a screenshot at each shown step (selftest\shots)
+  [switch]$Online,               # check Steam's online services even though Steam doesn't start the game here
   [switch]$Pack,                 # add the rest of the pack (downloaded from the test-latest release)
   [string]$Commit = "",          # with -Publish: the commit to mark
   [switch]$Publish,              # set a pc-selftest tick/cross on the commit
