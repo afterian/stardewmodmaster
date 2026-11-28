@@ -1,13 +1,16 @@
-# Stardew Mod Master - in-game self-test, start to finish, with one command.
+# Stardew Mod Master - in-game play-tester, start to finish, with one command.
 # Builds Mod Master (or uses a zip you give it), puts it in a separate Mods folder (your
-# normal Mods folder is not touched), starts Stardew through SMAPI with SMM_SELFTEST=1,
-# waits while Mod Master checks itself at the title screen, then prints the report.
-# Nothing is loaded or saved.
+# normal Mods folder is not touched), starts Stardew through SMAPI with SMM_SELFTEST=1.
+# Mod Master loads your most recent save, runs every play-test scenario, writes the report
+# and quits WITHOUT saving. Then this prints the report. See docs/testing.md.
 #
-#   deploy\selftest.bat                 build this folder and test Mod Master on its own
+#   deploy\selftest.bat                 build this folder and play-test Mod Master on its own
 #   deploy\selftest.bat -Pack           also install every other mod of the pack from the
-#                                       test-latest release, and check they all load together
-#   deploy\selftest.bat -Watcher on     the build watcher self-tests every new build (off: -Watcher off)
+#                                       test-latest release, and check they all load and run together
+#   deploy\selftest.bat -Only pack,speed            only these scenarios
+#   deploy\selftest.bat -Save "Farm_123456789"      this save instead of the latest
+#   deploy\selftest.bat -Slow           slow, with a screenshot at each shown step
+#   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build (off: -Watcher off)
 #
 # Exit code: 0 all passed, 1 something failed, 2 couldn't run (game open, timeout, build failed).
 # Windows PowerShell 5.1.
@@ -15,7 +18,10 @@ param(
   [string]$Source = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
   [string]$ZipDir = "",          # use the mod zip in this folder instead of building
   [string]$GamePath = "",
-  [int]$TimeoutMinutes = 4,
+  [int]$TimeoutMinutes = 6,
+  [string]$Save = "",            # save folder name; default: the most recently played save
+  [string]$Only = "",            # comma-separated scenario IDs; default: all
+  [switch]$Slow,                 # pause and take a screenshot at each shown step (selftest\shots)
   [switch]$Pack,                 # add the rest of the pack (downloaded from the test-latest release)
   [string]$Commit = "",          # with -Publish: the commit to mark
   [switch]$Publish,              # set a pc-selftest tick/cross on the commit
@@ -105,7 +111,15 @@ Remove-Item $report -ErrorAction SilentlyContinue
 $env:SMM_SELFTEST = "1"
 $env:SMM_SELFTEST_REPORT = $report
 $env:SMM_SELFTEST_EXPECT = ($expect -join ",")
-Write-Host "Starting Stardew Valley for the self-test (it closes by itself; please don't touch it) ..."
+$env:SMM_SELFTEST_SAVE = $Save
+$env:SMM_SELFTEST_ONLY = $Only
+$shots = Join-Path $work "shots"
+if ($Slow) { if (Test-Path $shots) { Remove-Item $shots -Recurse -Force } }
+$env:SMM_SELFTEST_SHOTS = $shots
+$env:SMM_SELFTEST_HOLD = ""
+$env:SMM_SELFTEST_SLOW = $(if ($Slow) { "1" } else { "" })
+Remove-Item (Join-Path $work "selftest-crash.txt") -ErrorAction SilentlyContinue
+Write-Host "Starting Stardew Valley for the play-test. It loads your latest save (never saved), runs, and closes by itself; please don't touch it ..."
 $started = Get-Date
 $proc = Start-Process -FilePath $smapi -ArgumentList @("--mods-path", "`"$mods`"") -WorkingDirectory $GamePath -PassThru
 if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
@@ -113,7 +127,7 @@ if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
   Get-Process -Name "Stardew Valley" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
-Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT -ErrorAction SilentlyContinue
+Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW -ErrorAction SilentlyContinue
 
 $smapiLog = Join-Path $env:APPDATA "StardewValley\ErrorLogs\SMAPI-latest.txt"
 if (Test-Path $smapiLog) { Copy-Item $smapiLog (Join-Path $work "SMAPI-latest.txt") -Force }
@@ -128,6 +142,8 @@ if ((Test-Path $report) -and ((Get-Item $report).LastWriteTime -ge $started)) {
   $line = ($text -split "`n" | Where-Object { $_ -like "SMM-SELFTEST RESULT:*" } | Select-Object -First 1)
   if ($line) { $summary = $line.Trim() }
   $code = if ($line -like "*RESULT: PASS*") { 0 } else { 1 }
+  $crash = Join-Path $work "selftest-crash.txt"
+  if (Test-Path $crash) { Write-Host "Where it stopped (also in $crash):" -ForegroundColor Yellow; Get-Content $crash | Select-Object -First 40 | Write-Host }
   # SMAPI errors from any mod, so a pack problem shows up here too.
   $log = Join-Path $work "SMAPI-latest.txt"
   if (Test-Path $log) {
@@ -141,6 +157,7 @@ if ((Test-Path $report) -and ((Get-Item $report).LastWriteTime -ge $started)) {
   Set-Content -Path $report -Value "SMM-SELFTEST RESULT: FAIL (did not finish)`n$summary"
 }
 
+if ($Slow) { Write-Host "Screenshots: $shots" }
 if ($Publish) {
   $s = Get-Settings
   $sha = $Commit

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewModdingAPI.Utilities;
@@ -7,16 +8,23 @@ using StardewModMaster.Testing;
 using StardewModMaster.Tweaks;
 using StardewModMaster.UI;
 using StardewValley;
+using StardewValley.Menus;
 
 namespace StardewModMaster;
 
-/// <summary>Mod entry point: loads the config, starts each tweak and the settings menus.</summary>
+/// <summary>Mod entry point: loads the config, starts each tweak, the settings menus and the play-tester.</summary>
 public sealed class ModEntry : Mod
 {
+    /// <summary>Debug button labels in the settings menu (the play-tester clicks them by name).</summary>
+    internal const string ButtonPackCheck = "Check the mod pack now";
+    internal const string ButtonReport = "Write a debug report";
+
     private ModConfig config = new();
     private KeybindList menuKey = new();
     private SpeedTweak speed = null!;
     private PackInfo pack = null!;
+    private Diagnostics diagnostics = null!;
+    private TestRunner tester = null!;
     private IGenericModConfigMenuApi? gmcm;
 
     public override void Entry(IModHelper helper)
@@ -28,15 +36,27 @@ public sealed class ModEntry : Mod
 
         speed = new SpeedTweak(config);
         speed.Register(helper);
-        new MorningTweaks(Monitor, config).Register(helper);
+        var morning = new MorningTweaks(Monitor, config);
+        morning.Register(helper);
         pack = new PackInfo(helper, Monitor, config);
         pack.Register();
+        diagnostics = new Diagnostics(helper, Monitor, pack);
 
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
         helper.Events.Input.ButtonsChanged += OnButtonsChanged;
         helper.ConsoleCommands.Add("modmaster", "Opens the Stardew Mod Master settings menu.", (_, _) => OpenMenu());
+        new DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
 
-        new SelfTest(helper, Monitor, config, pack).Register();
+        tester = new TestRunner(helper, Monitor, new TestServices
+        {
+            Config = config,
+            Speed = speed,
+            Morning = morning,
+            Pack = pack,
+            Diagnostics = diagnostics,
+            OpenMenu = OpenMenu,
+        });
+        tester.Register();
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -52,21 +72,54 @@ public sealed class ModEntry : Mod
         if (!menuKey.JustPressed())
             return;
         // Only from the world or the title screen, never on top of another menu or during a cutscene.
-        if (Context.IsWorldReady ? !Context.IsPlayerFree : Game1.activeClickableMenu is not StardewValley.Menus.TitleMenu)
+        if (Context.IsWorldReady ? !Context.IsPlayerFree : Game1.activeClickableMenu is not TitleMenu)
             return;
         OpenMenu();
     }
 
-    private void OpenMenu()
+    private SettingsMenu? OpenMenu()
     {
-        if (Game1.activeClickableMenu is SettingsMenu)
-            return;
-        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null);
-        if (Game1.activeClickableMenu is StardewValley.Menus.TitleMenu)
-            StardewValley.Menus.TitleMenu.subMenu = menu;
+        if (Game1.activeClickableMenu is SettingsMenu open)
+            return open;
+        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions());
+        if (Game1.activeClickableMenu is TitleMenu)
+            TitleMenu.subMenu = menu;
         else
             Game1.activeClickableMenu = menu;
+        return menu;
     }
+
+    /// <summary>The settings menu's Debug buttons (shown while Debug tools is on). They work with a controller, so a Deck needs no console.</summary>
+    private List<(string Label, string Tooltip, System.Action Run)> DebugActions() => new()
+    {
+        (ButtonPackCheck, "Runs the pack, online and startup checks now and shows the result. Nothing is saved or changed.", () =>
+        {
+            if (!Context.IsWorldReady)
+            {
+                Game1.addHUDMessage(new HUDMessage("Load a save first, then run the pack check.", HUDMessage.error_type));
+                return;
+            }
+            Game1.exitActiveMenu();
+            if (!tester.StartNow("startup", "pack", "online"))
+                Game1.addHUDMessage(new HUDMessage("A play-test is already running.", HUDMessage.error_type));
+        }),
+        (ButtonReport, "Writes debug-report.txt in the Mod Master folder: how the game started, online status, mods and errors. Send it when something's wrong.", () =>
+        {
+            string path = diagnostics.WriteReport();
+            Game1.addHUDMessage(new HUDMessage("Debug report saved: " + path, HUDMessage.newQuest_type));
+        }),
+        ("Run the full play-test", "Runs every play-test scenario on this save in a scratch room, then puts your backpack and position back. Nothing is saved.", () =>
+        {
+            if (!Context.IsWorldReady)
+            {
+                Game1.addHUDMessage(new HUDMessage("Load a save first, then run the play-test.", HUDMessage.error_type));
+                return;
+            }
+            Game1.exitActiveMenu();
+            if (!tester.StartNow())
+                Game1.addHUDMessage(new HUDMessage("A play-test is already running.", HUDMessage.error_type));
+        }),
+    };
 
     /// <summary>The built-in menu saves on every change.</summary>
     private void Save()

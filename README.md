@@ -27,11 +27,16 @@ Farm tweaks only run on the host in multiplayer; the changes sync to everyone.
 
 Settings live in `Mods/StardewModMaster/config.json`; the Deck launcher keeps it across updates.
 
+## Play-tester and debug tools
+
+Mod Master carries the in-game play-tester (moved over from Stardew Energistics) and pack-wide debug tools: a pack check, Steam online (co-op) check and a debug report, from the settings menu's **Debug tools** or the SMAPI console. See [docs/testing.md](docs/testing.md).
+
 ## Adding a tweak
 
 1. Add a property to `src/StardewModMaster.Core/ModConfig.cs`.
 2. Add one line for it to `SettingsCatalog.All` in `src/StardewModMaster.Core/SettingsCatalog.cs`. Both menus pick it up from there; `dotnet test` fails if a config property has no line.
 3. Write the tweak in `src/StardewModMaster/Tweaks/` and register it in `ModEntry`.
+4. Give it a play-test: a scenario in `Testing/Scenarios.cs` and a `setting:` line in `PlayTestCoverage` (`dotnet test` fails without one).
 
 ## Layout
 

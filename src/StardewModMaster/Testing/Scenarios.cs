@@ -1,0 +1,274 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using StardewModdingAPI.Utilities;
+using StardewModMaster.Core;
+using StardewModMaster.UI;
+using StardewValley;
+using StardewValley.Buildings;
+using StardewValley.TerrainFeatures;
+
+namespace StardewModMaster.Testing;
+
+/// <summary>
+/// The play-tester's scenarios. Each starts from an empty scratch room and a cleared backpack. Every setting
+/// must be played by at least one of them (PlayTestCoverage; `dotnet test` and the coverage scenario check it).
+/// </summary>
+internal static class Scenarios
+{
+    public static readonly IReadOnlyList<Scenario> All = new List<Scenario>
+    {
+        new("coverage", "Every scenario on the coverage list exists, and every one here is on it", Coverage),
+        new("startup", "config.json loads, is in range, and every setting has a menu line", Startup),
+        new("pack", "Every mod in the Mods folder loaded, and no pack mod logged an error", Pack),
+        new("online", "Steam's online services connect (what the Co-op screen waits for)", Online),
+        new("settings-menu", "The settings menu opens; toggles, arrows and reset change and save the config", SettingsMenuScenario),
+        new("speed", "The speed buff follows the setting: on, changed, off", Speed),
+        new("morning", "Morning pass pets animals, repairs fences and waters crops; off leaves them", Morning),
+        new("morning-farm", "Morning pass on the whole farm: every animal petted, every pet bowl full, every fence whole", MorningFarm, ThrowawayOnly: true),
+        new("report", "The debug report has the pack, online status and log errors", Report),
+    };
+
+    /// <summary>Restores config values a scenario changed, so a console run leaves the player's settings as they were.</summary>
+    private sealed class ConfigScope : IDisposable
+    {
+        private readonly ModConfig config;
+        private readonly ModConfig saved = new();
+
+        public ConfigScope(ModConfig config)
+        {
+            this.config = config;
+            saved.CopyFrom(config);
+        }
+
+        public void Dispose() => config.CopyFrom(saved);
+    }
+
+    // ---------------------------------------------------------------
+
+    private static IEnumerable<object?> Coverage(TestContext c)
+    {
+        c.Step("compare the scenario list with the coverage list");
+        var here = All.Select(s => s.Id).ToHashSet();
+        foreach (string id in PlayTestCoverage.ScenarioIds)
+            c.Check($"scenario '{id}' exists", here.Contains(id));
+        foreach (string id in here)
+            c.Check($"scenario '{id}' is on the coverage list", PlayTestCoverage.ScenarioIds.Contains(id));
+        yield break;
+    }
+
+    private static IEnumerable<object?> Startup(TestContext c)
+    {
+        var cfg = c.S.Config;
+        c.Step("check the loaded config");
+        var copy = new ModConfig();
+        copy.CopyFrom(cfg);
+        c.Check("config values are in range", !copy.Normalize(), "config.json had values out of range");
+        c.Check("menu key parses", KeybindList.TryParse(cfg.MenuKey, out _, out string[] errors), string.Join("; ", errors));
+        var listed = SettingsCatalog.All.Select(s => s.Id).ToHashSet();
+        var missing = typeof(ModConfig).GetProperties().Select(p => p.Name).Where(n => !listed.Contains(n)).ToList();
+        c.Check("every setting has a menu line", missing.Count == 0, "missing: " + string.Join(", ", missing));
+        c.Check("config.json exists in the mod folder", File.Exists(Path.Combine(c.Helper.DirectoryPath, "config.json")));
+        yield break;
+    }
+
+    private static IEnumerable<object?> Pack(TestContext c)
+    {
+        c.Step("check every expected mod loaded");
+        var expect = (Environment.GetEnvironmentVariable("SMM_SELFTEST_EXPECT") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (expect.Count == 0)
+            expect = c.Helper.ModRegistry.GetAll().Where(m => m.Manifest.UniqueID.StartsWith("afterian.", StringComparison.OrdinalIgnoreCase)).Select(m => m.Manifest.UniqueID).ToList();
+        foreach (string id in expect)
+            c.Check($"mod loaded: {id}", c.Helper.ModRegistry.IsLoaded(id), "not loaded; the SMAPI log says why");
+        c.Check("Mod Master sees itself in the pack", c.S.Pack.Lines().Any(l => l.StartsWith("Stardew Mod Master")), string.Join(", ", c.S.Pack.Lines()));
+
+        c.Step("look for pack mod errors in the SMAPI log");
+        var bad = c.S.Diagnostics.PackModsWithErrors();
+        c.Check("no pack mod logged an error", bad.Count == 0, "errors from: " + string.Join(", ", bad) + ". Lines: " + string.Join(" | ", c.S.Diagnostics.LoggedProblems().Take(5)));
+        yield break;
+    }
+
+    private static IEnumerable<object?> Online(TestContext c)
+    {
+        if (!Diagnostics.StartedBySteam)
+            c.Skip("not started from Steam (Steam's online services only connect when Steam starts the game)");
+        c.Step("wait for the game's online services");
+        yield return Wait.Until(() => c.S.Diagnostics.OnlineStatus().Finished != false, "online services finish connecting", 60 * 30);
+        var (finished, networking, detail) = c.S.Diagnostics.OnlineStatus();
+        c.Check("online services finished connecting", finished == true, detail);
+        c.Check("co-op networking is available", networking == true,
+            detail + ". If the plain game connects but this fails, the launcher is starting the game differently from Steam.");
+    }
+
+    private static IEnumerable<object?> SettingsMenuScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        using var scope = new ConfigScope(cfg);
+        string configPath = Path.Combine(c.Helper.DirectoryPath, "config.json");
+        byte[]? savedFile = File.Exists(configPath) ? File.ReadAllBytes(configPath) : null;
+        try
+        {
+            c.Step("open the settings menu as the menu key does");
+            var menu = c.S.OpenMenu();
+            c.Require("settings menu opens", menu != null && Game1.activeClickableMenu == menu, $"menu={Game1.activeClickableMenu?.GetType().Name ?? "none"}");
+            yield return Wait.Ticks(2);
+            foreach (string name in SettingsCatalog.All.Select(s => s.Name))
+                c.Check($"menu shows '{name}'", menu!.RowTexts.Contains(name));
+
+            c.Step("click the 'Fences never break' checkbox");
+            bool before = cfg.NoFenceDecay;
+            c.Click(menu!, menu.RowOf(nameof(ModConfig.NoFenceDecay)));
+            c.CheckEqual("clicking a toggle flips it", !before, cfg.NoFenceDecay);
+            c.Check("the change is saved to config.json", File.ReadAllText(configPath).Contains($"\"NoFenceDecay\": {(!before).ToString().ToLowerInvariant()}"));
+
+            c.Step("speed bonus arrows");
+            cfg.SpeedBonus = 2;
+            var (left, right) = menu.ArrowsOf(nameof(ModConfig.SpeedBonus));
+            c.Click(menu, right);
+            c.CheckEqual("right arrow adds one", 3, cfg.SpeedBonus);
+            c.Click(menu, left);
+            c.Click(menu, left);
+            c.CheckEqual("left arrow takes one", 1, cfg.SpeedBonus);
+            var max = SettingsCatalog.Get(nameof(ModConfig.SpeedBonus)).Max;
+            for (int i = 0; i < max + 3; i++)
+                c.Click(menu, right);
+            c.CheckEqual("the right arrow stops at the maximum", max, cfg.SpeedBonus);
+
+            c.Step("debug buttons appear with Debug tools on");
+            cfg.DebugTools = false;
+            c.Click(menu, menu.RowOf(nameof(ModConfig.DebugTools)));
+            c.Check("Debug tools turned on", cfg.DebugTools);
+            c.Check("the Debug buttons are shown", menu.ButtonOf(ModEntry.ButtonReport) != Rectangle.Empty);
+
+            c.Step("reset to defaults");
+            c.Click(menu, menu.ResetButton);
+            var d = new ModConfig();
+            c.Check("reset puts every setting back", SettingsCatalog.All.All(s => s.Display(cfg) == s.Display(d)));
+            yield return c.Show("Mod Master settings menu");
+        }
+        finally
+        {
+            c.CloseMenu();
+            if (savedFile != null)
+                File.WriteAllBytes(configPath, savedFile);
+        }
+    }
+
+    private static IEnumerable<object?> Speed(TestContext c)
+    {
+        const string buffId = "afterian.StardewModMaster_Speed";
+        var cfg = c.S.Config;
+        using var scope = new ConfigScope(cfg);
+        c.Step("speed bonus 2");
+        cfg.SpeedBonus = 2;
+        c.S.Speed.Apply();
+        yield return Wait.Ticks(2);
+        c.Check("the speed buff is on", c.Player.hasBuff(buffId));
+        c.CheckEqual("the buff gives +2 speed", 2f, c.Player.buffs.AppliedBuffs.TryGetValue(buffId, out var b) ? b.effects.Speed.Value : -1f);
+
+        c.Step("speed bonus 4");
+        cfg.SpeedBonus = 4;
+        c.S.Speed.Apply();
+        yield return Wait.Ticks(2);
+        c.CheckEqual("the buff follows the change", 4f, c.Player.buffs.AppliedBuffs.TryGetValue(buffId, out b) ? b.effects.Speed.Value : -1f);
+
+        c.Step("speed bonus off");
+        cfg.SpeedBonus = 0;
+        c.S.Speed.Apply();
+        yield return Wait.Ticks(2);
+        c.Check("off removes the buff", !c.Player.hasBuff(buffId));
+        // The scope puts the player's own setting back when the scenario ends; the speed tweak
+        // re-applies it within a second.
+    }
+
+    private static IEnumerable<object?> Morning(TestContext c)
+    {
+        var cfg = c.S.Config;
+        using var scope = new ConfigScope(cfg);
+
+        void Setup(out FarmAnimal animal, out Fence fence, out HoeDirt dirt)
+        {
+            c.Reset();
+            c.Step("put an unpetted chicken, a worn fence and a dry crop in the scratch room");
+            animal = new FarmAnimal("White Chicken", 1_000_000 + Game1.random.Next(1, 1_000_000), c.Player.UniqueMultiplayerID);
+            animal.Position = c.T(5, 3) * Game1.tileSize;
+            animal.wasPet.Value = false;
+            c.Loc.animals.Add(animal.myID.Value, animal);
+
+            var placed = c.Place("(O)322", c.T(2, 0)); // Wood Fence
+            fence = placed as Fence ?? throw new ScenarioAbort($"placing a Wood Fence made {placed?.GetType().Name ?? "nothing"}");
+            fence.health.Value = 1;
+
+            dirt = new HoeDirt(HoeDirt.dry, c.Loc);
+            c.Loc.terrainFeatures[c.T(4, 0)] = dirt;
+            dirt.crop = new Crop("472", (int)c.T(4, 0).X, (int)c.T(4, 0).Y, c.Loc); // Parsnip
+        }
+
+        // Every tweak on.
+        cfg.AutoPetAnimals = cfg.NoFenceDecay = cfg.WaterCropsEachMorning = true;
+        Setup(out var animal, out var fence, out var dirt);
+        yield return Wait.Ticks(2);
+        c.Step("run the morning pass on the scratch room");
+        var result = c.S.Morning.Run(new[] { c.Loc });
+        c.Check("the chicken is petted", animal.wasPet.Value);
+        c.CheckEqual("one animal counted", 1, result.Petted);
+        c.Check("the fence is repaired to full", fence.health.Value >= fence.maxHealth.Value, $"health {fence.health.Value}/{fence.maxHealth.Value}");
+        c.CheckEqual("the crop is watered", HoeDirt.watered, dirt.state.Value);
+        yield return c.Show("morning pass done");
+
+        // Every tweak off: nothing changes.
+        cfg.AutoPetAnimals = cfg.NoFenceDecay = cfg.WaterCropsEachMorning = cfg.FillPetBowls = false;
+        Setup(out animal, out fence, out dirt);
+        yield return Wait.Ticks(2);
+        c.Step("run the morning pass with every tweak off");
+        result = c.S.Morning.Run(new[] { c.Loc });
+        c.Check("off: the chicken isn't petted", !animal.wasPet.Value);
+        c.Check("off: the fence stays worn", fence.health.Value <= 1);
+        c.CheckEqual("off: the crop stays dry", HoeDirt.dry, dirt.state.Value);
+        c.CheckEqual("off: nothing counted", default(Tweaks.MorningResult), result);
+        c.Reset();
+    }
+
+    private static IEnumerable<object?> MorningFarm(TestContext c)
+    {
+        var cfg = c.S.Config;
+        using var scope = new ConfigScope(cfg);
+        cfg.AutoPetAnimals = cfg.FillPetBowls = cfg.NoFenceDecay = true;
+
+        c.Step("wear the farm's fences and empty its pet bowls");
+        var farm = Game1.getFarm();
+        foreach (var f in farm.objects.Values.OfType<Fence>())
+            f.health.Value = 1;
+        foreach (var bowl in farm.buildings.OfType<PetBowl>())
+            bowl.watered.Value = false;
+        yield return Wait.Ticks(2);
+
+        c.Step("run the morning pass on the whole world");
+        var result = c.S.Morning.Run();
+        var animals = new List<FarmAnimal>();
+        Utility.ForEachLocation(l => { animals.AddRange(l.animals.Values); return true; });
+        c.Check("every farm animal is petted", animals.All(a => a.wasPet.Value), $"{animals.Count(a => !a.wasPet.Value)} of {animals.Count} not petted");
+        c.Check("every pet bowl is full", farm.buildings.OfType<PetBowl>().All(b => b.watered.Value));
+        c.Check("every fence is whole", farm.objects.Values.OfType<Fence>().All(f => f.health.Value >= f.maxHealth.Value));
+        c.Log($"farm: {animals.Count} animals, {farm.buildings.OfType<PetBowl>().Count()} bowls, {farm.objects.Values.OfType<Fence>().Count()} fences; {result}");
+        c.Check("the farm had something to check", animals.Count + farm.buildings.OfType<PetBowl>().Count() + farm.objects.Values.OfType<Fence>().Count() > 0,
+            "no animals, pet bowls or fences on this save");
+    }
+
+    private static IEnumerable<object?> Report(TestContext c)
+    {
+        c.Step("write the debug report");
+        string path = c.S.Diagnostics.WriteReport();
+        c.Require("the report file exists", File.Exists(path), path);
+        string text = File.ReadAllText(path);
+        c.Check("it names the game and SMAPI versions", text.Contains("SMAPI ") && text.Contains("Game "));
+        c.Check("it says whether Steam started the game", text.Contains("Started by Steam:"));
+        c.Check("it has the online services status", text.Contains("Online services:"));
+        c.Check("it lists Mod Master in the pack", text.Contains("Stardew Mod Master"));
+        c.Check("it has the log section", text.Contains("Errors and warnings in the SMAPI log"));
+        yield break;
+    }
+}

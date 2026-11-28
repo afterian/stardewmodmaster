@@ -1,0 +1,69 @@
+# Play-tester and debug tools
+
+Stardew can't run headless, so Mod Master carries its own play-tester (ported from Stardew Energistics):
+scripted scenarios that play the mod like a player, through the real game and mod code. `dotnet test`
+covers the game-independent logic; this covers the game side. It also has pack-wide debug tools for
+finding out why a mod, or the whole pack, misbehaves on a PC or a Steam Deck.
+
+## Run the play-tester
+
+**PC, one command:** double-click `deploy\selftest.bat`. It builds Mod Master, puts it in a separate Mods
+folder (`%LOCALAPPDATA%\StardewModMaster\selftest\Mods`; your own Mods folder isn't touched), starts
+Stardew with `SMM_SELFTEST=1`, loads your most recently played save, runs every scenario, writes the
+report and quits **without saving**. Exit code 0 = all passed, 1 = something failed, 2 = couldn't run.
+
+- `-Pack` adds every other mod of the pack from the `test-latest` release, so the run checks they all load
+  and work together.
+- `-Only pack,online`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-TimeoutMinutes 6`.
+- `-Watcher on` makes the PC build watcher play-test each new build (a `pc-selftest` tick or cross on GitHub).
+
+**In a game you're playing (PC or Deck):** turn on **Debug tools** in the Mod Master settings (F8 or both
+thumbsticks). Its buttons:
+
+- **Check the mod pack now:** runs `startup`, `pack` and `online` and shows the result.
+- **Write a debug report:** writes `Mods/StardewModMaster/debug-report.txt` (see below).
+- **Run the full play-test:** every scenario, in a scratch room; your backpack and position are put back.
+
+Or type `smm_selftest` (or `smm_selftest list`, `smm_selftest pack speed`) in the SMAPI console.
+Scenarios that change the whole farm (`morning-farm`) only run in a session launched by the script.
+
+## Scenarios
+
+| ID | What it checks |
+|---|---|
+| coverage | Every scenario on the coverage list (`PlayTestCoverage`) exists, and every one here is on it |
+| startup | config.json loads and is in range; the menu key parses; every setting has a menu line |
+| pack | Every mod in the Mods folder loaded; no pack mod logged an error |
+| online | Steam's online services connect, as the Co-op screen needs (skipped when Steam didn't start the game) |
+| settings-menu | The menu opens and shows every setting; a toggle click flips and saves; arrows change and stop at the limit; Debug buttons appear; reset restores defaults |
+| speed | The speed buff turns on, follows a change, and comes off |
+| morning | In a scratch room: a chicken gets petted, a worn fence repaired, a dry crop watered; with the tweaks off nothing changes |
+| morning-farm | On the real farm (launched sessions only, never saved): every animal petted, every pet bowl full, every fence whole |
+| report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
+
+Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.
+
+## Debug tools
+
+- `debug-report.txt`: game and SMAPI versions, platform, whether Steam started the game, the command line and
+  working folder, the online services status, the pack and every mod with versions, and the last errors and
+  warnings in the SMAPI log. On a Deck: Desktop Mode > Dolphin > the game's `Mods/StardewModMaster` folder.
+- Console: `smm_report`, `smm_mods`, `smm_online` (is co-op connected?), `smm_errors [all] [mod name]`,
+  `smm_give <qualified id> [count]` (needs Debug tools).
+
+## When something fails
+
+- Every step is logged (`[self-test]` lines in the SMAPI log), and a failed check records the step and the
+  player and menu state.
+- A scenario that stops writes `selftest-crash.txt` beside the report: scenario, last step, state, the
+  exception with its stack trace, and the last 60 play-tester log lines. The PC script prints it.
+- Report: `%LOCALAPPDATA%\StardewModMaster\selftest\report.txt` (and `.json`) plus `SMAPI-latest.txt`.
+  Console runs: `selftest-report.txt` in the mod folder. The last line is `SMM-SELFTEST RESULT: PASS|FAIL (...)`.
+
+## Adding a scenario
+
+Add it to `Scenarios.All` (`src/StardewModMaster/Testing/Scenarios.cs`) and its ID to
+`PlayTestCoverage.ScenarioIds`, and list it under the features it covers. A scenario is a coroutine:
+`yield return Wait.Ticks(n)` or `Wait.Until(...)` lets the game run between actions; `c.Check`, `c.Require`
+and `c.Skip` record the outcome. `TestContext` has the helpers (place, break, hold, click a menu, visit a
+location, let time pass).

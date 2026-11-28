@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModMaster.Core;
@@ -24,8 +25,10 @@ internal sealed class SettingsMenu : IClickableMenu
     private sealed class Row
     {
         public SettingDef? Setting;
+        public Action? Act;
         public string Text = "";
         public bool IsHeader;
+        public string? Tooltip;
         public Rectangle Bounds;
         public ClickableTextureComponent? Left, Right;
     }
@@ -34,6 +37,7 @@ internal sealed class SettingsMenu : IClickableMenu
     private readonly Action changed;
     private readonly List<string> packLines;
     private readonly bool hasGmcm;
+    private readonly IReadOnlyList<(string Label, string Tooltip, Action Run)> debugActions;
     private readonly List<Row> rows = new();
     private int scroll;
     private int visible;
@@ -41,12 +45,14 @@ internal sealed class SettingsMenu : IClickableMenu
     private Rectangle resetButton;
     private string? hoverText;
 
-    public SettingsMenu(ModConfig config, Action changed, List<string> packLines, bool hasGmcm)
+    public SettingsMenu(ModConfig config, Action changed, List<string> packLines, bool hasGmcm,
+        IReadOnlyList<(string Label, string Tooltip, Action Run)>? debugActions = null)
     {
         this.config = config;
         this.changed = changed;
         this.packLines = packLines;
         this.hasGmcm = hasGmcm;
+        this.debugActions = debugActions ?? Array.Empty<(string, string, Action)>();
         BuildRows();
         Layout();
     }
@@ -63,6 +69,12 @@ internal sealed class SettingsMenu : IClickableMenu
                 rows.Add(new Row { IsHeader = true, Text = section });
             }
             rows.Add(new Row { Setting = s, Text = s.Name });
+            // The Debug section's buttons show under its toggle while it's on.
+            if (s.Id == nameof(ModConfig.DebugTools) && config.DebugTools)
+            {
+                foreach (var (label, tooltip, run) in debugActions)
+                    rows.Add(new Row { Text = label, Act = run, Tooltip = tooltip });
+            }
         }
         rows.Add(new Row { IsHeader = true, Text = "Mod pack" });
         if (packLines.Count == 0)
@@ -131,6 +143,12 @@ internal sealed class SettingsMenu : IClickableMenu
         for (int i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
+            if (IsVisible(i) && row.Act != null && row.Bounds.Contains(x, y))
+            {
+                Game1.playSound("bigSelect");
+                row.Act();
+                return;
+            }
             if (!IsVisible(i) || row.Setting == null)
                 continue;
             var s = row.Setting;
@@ -139,6 +157,8 @@ internal sealed class SettingsMenu : IClickableMenu
                 s.SetToggle(config, !s.GetToggle(config));
                 Game1.playSound("drumkit6");
                 changed();
+                if (s.Id == nameof(ModConfig.DebugTools))
+                    Rebuild();
                 return;
             }
             if (s.Kind == SettingKind.Number)
@@ -179,8 +199,8 @@ internal sealed class SettingsMenu : IClickableMenu
         hoverText = null;
         for (int i = 0; i < rows.Count; i++)
         {
-            if (IsVisible(i) && rows[i].Setting != null && rows[i].Bounds.Contains(x, y))
-                hoverText = rows[i].Setting!.Tooltip;
+            if (IsVisible(i) && rows[i].Bounds.Contains(x, y) && (rows[i].Setting?.Tooltip ?? rows[i].Tooltip) is { } tip)
+                hoverText = tip;
         }
         if (resetButton.Contains(x, y))
             hoverText = "Put every Mod Master setting back to its default.";
@@ -215,6 +235,12 @@ internal sealed class SettingsMenu : IClickableMenu
             var font = Game1.smallFont;
             float textY = r.Y + (RowHeight - font.MeasureString("A").Y) / 2;
             var s = row.Setting;
+            if (row.Act != null)
+            {
+                drawTextureBox(b, Game1.mouseCursors, new Rectangle(432, 439, 9, 9), r.X + 24, r.Y + 4, r.Width - 24, RowHeight - 8, Color.White, 4f, false);
+                Utility.drawTextWithShadow(b, row.Text, font, new Vector2(r.X + 48, textY), Game1.textColor);
+                continue;
+            }
             if (s == null)
             {
                 Utility.drawTextWithShadow(b, Fit(row.Text, font, r.Width - 24), font, new Vector2(r.X + 24, textY), Game1.textColor);
@@ -262,6 +288,54 @@ internal sealed class SettingsMenu : IClickableMenu
             drawHoverText(b, Game1.parseText(hoverText, Game1.smallFont, 500), Game1.smallFont);
         drawMouse(b);
     }
+
+    private void Rebuild()
+    {
+        BuildRows();
+        Layout();
+    }
+
+    // ---- For the play-tester ----
+
+    /// <summary>Scrolls so a setting's row is on screen and returns its row (checkbox) bounds.</summary>
+    internal Rectangle RowOf(string settingId)
+    {
+        int i = rows.FindIndex(r => r.Setting?.Id == settingId);
+        if (i < 0)
+            return Rectangle.Empty;
+        if (!IsVisible(i))
+        {
+            scroll = Math.Clamp(i, 0, Math.Max(0, rows.Count - visible));
+            Layout();
+        }
+        return rows[i].Bounds;
+    }
+
+    /// <summary>A number setting's left and right arrow bounds (after <see cref="RowOf"/>).</summary>
+    internal (Rectangle Left, Rectangle Right) ArrowsOf(string settingId)
+    {
+        RowOf(settingId);
+        var row = rows.Find(r => r.Setting?.Id == settingId);
+        return row?.Left == null ? (Rectangle.Empty, Rectangle.Empty) : (row.Left.bounds, row.Right!.bounds);
+    }
+
+    /// <summary>The bounds of a Debug button by its label (after scrolling to it), or empty.</summary>
+    internal Rectangle ButtonOf(string label)
+    {
+        int i = rows.FindIndex(r => r.Act != null && r.Text == label);
+        if (i < 0)
+            return Rectangle.Empty;
+        if (!IsVisible(i))
+        {
+            scroll = Math.Clamp(i, 0, Math.Max(0, rows.Count - visible));
+            Layout();
+        }
+        return rows[i].Bounds;
+    }
+
+    internal Rectangle ResetButton => resetButton;
+
+    internal IEnumerable<string> RowTexts => rows.Select(r => r.Text);
 
     /// <summary>Cuts a line to fit, with "..." at the end.</summary>
     private static string Fit(string text, SpriteFont font, int maxWidth)

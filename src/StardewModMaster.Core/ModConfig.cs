@@ -28,6 +28,12 @@ public sealed class ModConfig
     /// <summary>Show a short message with the mod pack's builds when a save loads.</summary>
     public bool ShowPackOnLoad { get; set; } = true;
 
+    /// <summary>
+    /// Debug tools for fixing the pack: the Debug section in the settings menu (pack check, debug report,
+    /// play-tester) and the smm_give cheat. Off by default; the console's smm_report and smm_selftest always work.
+    /// </summary>
+    public bool DebugTools { get; set; } = false;
+
     /// <summary>Puts every value back inside its allowed range (a hand-edited config.json can hold anything).</summary>
     public bool Normalize()
     {

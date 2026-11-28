@@ -60,3 +60,26 @@ public class SettingsCatalogTests
             Assert.Equal(p.GetValue(d), p.GetValue(c));
     }
 }
+
+public class PlayTestCoverageTests
+{
+    [Fact]
+    public void EverySettingHasAPlayTest()
+    {
+        var features = PlayTestCoverage.Features.Select(f => f.Id).ToHashSet();
+        foreach (var s in SettingsCatalog.All)
+            Assert.Contains("setting:" + s.Id, features);
+    }
+
+    [Fact]
+    public void CoverageNamesOnlyKnownScenarios()
+    {
+        foreach (var f in PlayTestCoverage.Features)
+        {
+            Assert.NotEmpty(f.Scenarios);
+            foreach (string id in f.Scenarios)
+                Assert.Contains(id, PlayTestCoverage.ScenarioIds);
+        }
+        Assert.Equal(PlayTestCoverage.ScenarioIds.Count, PlayTestCoverage.ScenarioIds.Distinct().Count());
+    }
+}

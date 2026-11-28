@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using StardewModdingAPI;
 using StardewModMaster.Core;
@@ -7,6 +8,9 @@ using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
 
 namespace StardewModMaster.Tweaks;
+
+/// <summary>What one morning pass did.</summary>
+internal readonly record struct MorningResult(int Petted, int Bowls, int Fences, int Watered);
 
 /// <summary>
 /// The farm chores Mod Master can do at the start of each day. Only the host changes the world
@@ -25,18 +29,23 @@ internal sealed class MorningTweaks
 
     public void Register(IModHelper helper)
     {
-        helper.Events.GameLoop.DayStarted += (_, _) => OnDayStarted();
+        helper.Events.GameLoop.DayStarted += (_, _) =>
+        {
+            if (Context.IsMainPlayer)
+                Run();
+        };
     }
 
-    private void OnDayStarted()
+    /// <summary>
+    /// Does the enabled chores in every location, or only in <paramref name="only"/> (the play-tester's scratch room).
+    /// </summary>
+    public MorningResult Run(IEnumerable<GameLocation>? only = null)
     {
-        if (!Context.IsMainPlayer)
-            return;
         if (!config.AutoPetAnimals && !config.FillPetBowls && !config.NoFenceDecay && !config.WaterCropsEachMorning)
-            return;
+            return default;
 
         int petted = 0, bowls = 0, fences = 0, watered = 0;
-        Utility.ForEachLocation(location =>
+        void Do(GameLocation location)
         {
             try
             {
@@ -87,10 +96,24 @@ internal sealed class MorningTweaks
             {
                 monitor.Log($"Morning tweaks skipped {location.NameOrUniqueName}: {ex.Message}", LogLevel.Warn);
             }
-            return true;
-        });
+        }
+
+        if (only != null)
+        {
+            foreach (var location in only)
+                Do(location);
+        }
+        else
+        {
+            Utility.ForEachLocation(location =>
+            {
+                Do(location);
+                return true;
+            });
+        }
 
         monitor.Log($"Morning tweaks: petted {petted} animals, filled {bowls} pet bowls, repaired {fences} fences, watered {watered} crops.", LogLevel.Trace);
+        return new MorningResult(petted, bowls, fences, watered);
     }
 
     private static int Water(HoeDirt? dirt)
