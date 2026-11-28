@@ -366,7 +366,7 @@ internal static class Scenarios
             Game1.warpFarmer("SkullCave", 7, 7, Game1.up);
             yield return Wait.Until(() => Game1.currentLocation?.Name == "SkullCave" && !Game1.isWarping && !Game1.globalFade, "back at the Skull Cavern entrance");
             Game1.enterMine(SkullElevator.Offset + 1);
-            yield return Wait.Until(() => SkullElevator.SkullLevel(Game1.currentLocation) == 1 && Context.IsPlayerFree, "on level 1", 600);
+            yield return Wait.Until(() => SkullElevator.SkullLevel(Game1.currentLocation) == 1 && StardewModdingAPI.Context.IsPlayerFree, "on level 1", 600);
             yield return Wait.Ticks(30);
             c.Check("off opens no elevator", Game1.activeClickableMenu is not SkullElevatorMenu);
         }
