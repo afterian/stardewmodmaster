@@ -31,7 +31,7 @@ Settings live in `Mods/StardewModMaster/config.json`; the Deck launcher keeps it
 
 ## Play-tester and debug tools
 
-Mod Master carries the in-game play-tester (moved over from Stardew Energistics) and pack-wide debug tools: a pack check, Steam online (co-op) check and a debug report, from the settings menu's **Debug tools** or the SMAPI console. See [docs/testing.md](docs/testing.md).
+Mod Master carries the in-game play-tester (moved over from Stardew Energistics) and pack-wide debug tools: a pack check, Steam online (co-op) check and a debug report, from the settings menu's **Debug tools** or the SMAPI console. See [docs/testing.md](docs/testing.md). Debug tools also opens the **Combat lab** for tuning combat mods like Stardew Baddies: boss and monster health and damage dials, health numbers over monsters, fight reports and quick boss buttons.
 
 ## Adding a tweak
 

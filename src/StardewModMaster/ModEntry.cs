@@ -27,6 +27,7 @@ public sealed class ModEntry : Mod
     private PackInfo pack = null!;
     private Diagnostics diagnostics = null!;
     private TestRunner tester = null!;
+    private CombatLab combat = null!;
     private IGenericModConfigMenuApi? gmcm;
 
     public override void Entry(IModHelper helper)
@@ -53,6 +54,8 @@ public sealed class ModEntry : Mod
         helper.Events.Input.ButtonsChanged += OnButtonsChanged;
         helper.ConsoleCommands.Add("modmaster", "Opens the Stardew Mod Master settings menu.", (_, _) => OpenMenu());
         new Testing.DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
+        combat = new CombatLab(helper, Monitor, config, Save);
+        combat.Register();
 
         tester = new TestRunner(helper, Monitor, new TestServices
         {
@@ -63,6 +66,7 @@ public sealed class ModEntry : Mod
             Morning = morning,
             Pack = pack,
             Diagnostics = diagnostics,
+            Combat = combat,
             OpenMenu = OpenMenu,
         });
         tester.Register();
@@ -90,7 +94,7 @@ public sealed class ModEntry : Mod
     {
         if (Game1.activeClickableMenu is SettingsMenu open)
             return open;
-        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions());
+        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions(), combat.Actions());
         if (Game1.activeClickableMenu is TitleMenu)
             TitleMenu.subMenu = menu;
         else

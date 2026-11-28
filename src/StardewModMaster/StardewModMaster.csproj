@@ -6,6 +6,8 @@
     <RootNamespace>StardewModMaster</RootNamespace>
     <!-- ModBuildConfig finds the game, references SMAPI, and copies the built mod into the game's Mods folder. -->
     <EnableModZip>true</EnableModZip>
+    <!-- Harmony (bundled with SMAPI): the Combat lab's damage dials patch Farmer.takeDamage. -->
+    <EnableHarmony>true</EnableHarmony>
   </PropertyGroup>
 
   <ItemGroup>

@@ -38,7 +38,7 @@ internal static class ConfigMenu
                     break;
                 case SettingKind.Number:
                     api.AddNumberOption(manifest, () => def.GetNumber(config), v => def.SetNumber(config, v), () => def.Name, () => def.Tooltip,
-                        def.Min, def.Max, 1, v => def.Min == 0 && v == 0 ? "Off" : v.ToString(), def.Id);
+                        def.Min, def.Max, def.Step, def.DisplayNumber, def.Id);
                     break;
                 case SettingKind.Keybind:
                     api.AddKeybindList(manifest, () => KeybindList.Parse(def.GetText(config)), v => def.SetText(config, v.ToString()), () => def.Name, () => def.Tooltip, def.Id);

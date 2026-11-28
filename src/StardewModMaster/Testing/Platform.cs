@@ -24,6 +24,7 @@ internal sealed class TestServices
     public MorningTweaks Morning { get; init; } = null!;
     public PackInfo Pack { get; init; } = null!;
     public Diagnostics Diagnostics { get; init; } = null!;
+    public CombatLab Combat { get; init; } = null!;
 
     /// <summary>Opens the settings menu the way the menu key does; returns it.</summary>
     public Func<SettingsMenu?> OpenMenu { get; init; } = () => null;

@@ -31,6 +31,7 @@ internal static class Scenarios
         new("morning-farm", "Morning pass on the whole farm: every animal petted, every pet bowl full, every fence whole", MorningFarm, ThrowawayOnly: true),
         new("krobus-shop", "Krobus sells the Auto-Petter for 200,000g and buying one works; off takes it out", KrobusShopScenario),
         new("skull-elevator", "Going into the Skull Cavern opens the elevator with stops to 1000+; a stop rides down; off opens nothing", SkullElevatorScenario, ThrowawayOnly: true),
+        new("combat-lab", "Combat lab: health and damage dials scale monsters and hits, 0% blocks; a boss fight writes a report", CombatLabScenario),
         new("report", "The debug report has the pack, online status and log errors", Report),
     };
 
@@ -125,7 +126,7 @@ internal static class Scenarios
             var menu = c.S.OpenMenu();
             c.Require("settings menu opens", menu != null && Game1.activeClickableMenu == menu, $"menu={Game1.activeClickableMenu?.GetType().Name ?? "none"}");
             yield return Wait.Ticks(2);
-            foreach (string name in SettingsCatalog.All.Select(s => s.Name))
+            foreach (string name in SettingsCatalog.All.Where(s => !s.DebugOnly || cfg.DebugTools).Select(s => s.Name))
                 c.Check($"menu shows '{name}'", menu!.RowTexts.Contains(name));
 
             c.Step("click the 'Fences never break' checkbox");
@@ -152,6 +153,18 @@ internal static class Scenarios
             c.Click(menu, menu.RowOf(nameof(ModConfig.DebugTools)));
             c.Check("Debug tools turned on", cfg.DebugTools);
             c.Check("the Debug buttons are shown", menu.ButtonOf(ModEntry.ButtonReport) != Rectangle.Empty);
+            foreach (string name in SettingsCatalog.All.Where(s => s.DebugOnly).Select(s => s.Name))
+                c.Check($"Debug tools shows the Combat lab's '{name}'", menu.RowTexts.Contains(name));
+            c.Check("the Combat lab buttons are shown", menu.ButtonOf(CombatLab.ButtonHeal) != Rectangle.Empty);
+
+            c.Step("percent arrows move in steps of 10");
+            cfg.BossHealthPercent = 100;
+            var (pl, pr) = menu.ArrowsOf(nameof(ModConfig.BossHealthPercent));
+            c.Click(menu, pr);
+            c.CheckEqual("right arrow adds 10%", 110, cfg.BossHealthPercent);
+            c.Click(menu, pl);
+            c.Click(menu, pl);
+            c.CheckEqual("left arrow takes 10%", 90, cfg.BossHealthPercent);
 
             c.Step("controller: D-pad down to Speed bonus, right/left change it");
             string firstChangeable = SettingsCatalog.All.First(s => s.Kind != SettingKind.Keybind).Id;
@@ -427,6 +440,152 @@ internal static class Scenarios
         c.Step("back to the scratch room");
         Game1.warpFarmer(TestContext.LocationName, (int)c.ScratchOrigin.X, (int)c.ScratchOrigin.Y + 2, false);
         yield return Wait.Until(() => Game1.currentLocation == c.Scratch && !Game1.isWarping && !Game1.globalFade, "back in the scratch room");
+    }
+
+    private static IEnumerable<object?> CombatLabScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        var lab = c.S.Combat;
+        using var scope = new ConfigScope(cfg);
+        if (!StardewModdingAPI.Context.IsMainPlayer)
+            c.Skip("the host runs monsters, so this only runs on the host");
+        string csv = lab.CsvPath;
+        lab.CsvPath = Path.Combine(c.Helper.DirectoryPath, "selftest-fight-log.csv");
+        if (File.Exists(lab.CsvPath))
+            File.Delete(lab.CsvPath);
+        int health = c.Player.health;
+        var spawned = new List<StardewValley.Monsters.Monster>();
+        StardewValley.Monsters.Monster Add(StardewValley.Monsters.Monster m, int dx, int dy)
+        {
+            m.Position = c.T(dx, dy) * Game1.tileSize;
+            c.Loc.characters.Add(m);
+            spawned.Add(m);
+            return m;
+        }
+        void Unhurt()
+        {
+            c.Player.health = c.Player.maxHealth;
+            c.Player.temporarilyInvincible = false;
+            c.Player.temporaryInvincibilityTimer = 0;
+        }
+        try
+        {
+            c.Reset();
+            cfg.DebugTools = true;
+            cfg.BossHealthPercent = cfg.BossDamagePercent = cfg.MonsterHealthPercent = cfg.MonsterDamagePercent = 100;
+            cfg.ShowMonsterHealth = cfg.FightReports = true;
+
+            c.Step("monster health dial: a rock crab at 50%, 200%, then Debug tools off");
+            var crab = Add(new StardewValley.Monsters.RockCrab(Vector2.Zero), 8, 0);
+            int baseMax = crab.MaxHealth;
+            cfg.MonsterHealthPercent = 50;
+            yield return Wait.Ticks(10);
+            c.CheckEqual("50% halves its max health", CombatDials.ScaledMax(baseMax, 50), crab.MaxHealth);
+            c.Check("its health is within its max", crab.Health >= 1 && crab.Health <= crab.MaxHealth, $"{crab.Health}/{crab.MaxHealth}");
+            cfg.MonsterHealthPercent = 200;
+            yield return Wait.Ticks(10);
+            c.CheckEqual("200% doubles it (from its own max, not the 50%)", CombatDials.ScaledMax(baseMax, 200), crab.MaxHealth);
+            cfg.DebugTools = false;
+            yield return Wait.Ticks(10);
+            c.CheckEqual("Debug tools off puts it back", baseMax, crab.MaxHealth);
+            cfg.DebugTools = true;
+            cfg.MonsterHealthPercent = 100;
+
+            c.Step("health numbers over monsters");
+            c.Check("the overlay is on", lab.OverlayOn);
+            c.CheckEqual("the label shows health", $"{crab.Health}/{crab.MaxHealth}", CombatLab.LabelFor(crab));
+            cfg.ShowMonsterHealth = false;
+            c.Check("off hides it", !lab.OverlayOn);
+            yield return c.Show("Combat lab: monster health numbers");
+
+            c.Step("monster damage dial: the same hit at 100%, 300% and 0%");
+            int Hit(StardewValley.Monsters.Monster m, int damage)
+            {
+                Unhurt();
+                int before = c.Player.health;
+                c.Player.takeDamage(damage, true, m);
+                return before - c.Player.health;
+            }
+            cfg.MonsterDamagePercent = 100;
+            int at100 = Hit(crab, 20);
+            cfg.MonsterDamagePercent = 300;
+            int at300 = Hit(crab, 20);
+            c.Check("100% hurts", at100 > 0, $"took {at100}");
+            c.Check("300% hurts more than 100%", at300 > at100, $"100%: {at100}, 300%: {at300}");
+            cfg.MonsterDamagePercent = 0;
+            c.CheckEqual("0% takes nothing", 0, Hit(crab, 20));
+            c.Check("0% still gives the invincibility frames", c.Player.temporarilyInvincible);
+            cfg.MonsterDamagePercent = 100;
+            Unhurt();
+
+            c.Step("a boss fight: boss health dial, a blocked hit, the kill and its report");
+            StardewValley.Monsters.Monster? boss = null;
+            bool real = CombatLab.BaddiesLoaded(c.Helper) && ConsoleBridge.Has("baddies_spawn");
+            if (real)
+            {
+                c.StandAt(c.T(0, 2), Game1.right);
+                ConsoleBridge.Run(null, "baddies_spawn", "Mudmaw");
+                yield return Wait.Until(() => CombatLab.NearestBoss() != null, "Stardew Baddies spawns Mudmaw", 120);
+                boss = CombatLab.NearestBoss();
+                if (boss != null)
+                    spawned.Add(boss);
+            }
+            else
+            {
+                c.Log("Stardew Baddies isn't loaded: a rock crab tagged as a boss stands in for one", StardewModdingAPI.LogLevel.Info);
+                boss = Add(new StardewValley.Monsters.RockCrab(Vector2.Zero), 6, 0);
+                boss.modData[CombatLab.KeyBoss] = "SelfTestBoss";
+            }
+            c.Require("there's a boss", boss != null);
+            int bossBase = boss!.MaxHealth;
+            cfg.BossHealthPercent = 50;
+            yield return Wait.Ticks(10);
+            c.CheckEqual("boss health 50% halves it", CombatDials.ScaledMax(bossBase, 50), boss.MaxHealth);
+            if (boss.modData.ContainsKey(CombatLab.KeyBossMaxHealth))
+                c.CheckEqual("the boss bar's max health follows", boss.MaxHealth.ToString(), boss.modData[CombatLab.KeyBossMaxHealth]);
+            cfg.MonsterHealthPercent = 200;
+            yield return Wait.Ticks(10);
+            c.CheckEqual("the monster dial leaves the boss alone", CombatDials.ScaledMax(bossBase, 50), boss.MaxHealth);
+            cfg.MonsterHealthPercent = 100;
+
+            boss.Health -= 5;
+            yield return Wait.Ticks(3);
+            cfg.BossDamagePercent = 0;
+            Unhurt();
+            int before = c.Player.health;
+            c.Player.takeDamage(10, true, boss);
+            c.CheckEqual("boss damage 0% takes nothing", before, c.Player.health);
+            cfg.BossDamagePercent = 100;
+            yield return c.Show("Combat lab: boss fight");
+
+            boss.Health = 0;
+            c.Loc.characters.Remove(boss);
+            yield return Wait.Ticks(5);
+            var rec = lab.Last;
+            c.Require("the fight was reported", rec != null);
+            c.CheckEqual("the report names the boss", boss.modData[CombatLab.KeyBoss], rec!.BossId);
+            c.CheckEqual("it's a win", "Defeated", rec.Result);
+            c.Check("it counted the damage dealt", rec.DamageDealt >= 5, $"dealt {rec.DamageDealt}");
+            c.Check("it counted the blocked hit", rec.Hits.Any(h => h.Blocked && h.Raw == 10), string.Join(", ", rec.HitBreakdown()));
+            c.CheckEqual("it noted the boss health dial", 50, rec.BossHealthPercent);
+            if (real)
+                c.Check("it read the boss file", rec.File != null && rec.File.Health > 0, "no assets/bosses file with this Id");
+            c.Check("fight-log.csv has the fight", File.Exists(lab.CsvPath) && File.ReadAllLines(lab.CsvPath).Length == 2 && File.ReadAllLines(lab.CsvPath)[0] == FightRecord.CsvHeader);
+
+            c.Step("Debug tools off: no dials");
+            cfg.DebugTools = false;
+            cfg.MonsterDamagePercent = 0;
+            c.Check("damage goes through with Debug tools off", Hit(crab, 20) > 0);
+        }
+        finally
+        {
+            foreach (var m in spawned)
+                c.Loc.characters.Remove(m);
+            c.Player.health = health;
+            c.Player.temporarilyInvincible = false;
+            lab.CsvPath = csv;
+            c.Reset();
+        }
     }
 
     private static IEnumerable<object?> Report(TestContext c)

@@ -41,6 +41,7 @@ internal sealed class SettingsMenu : IClickableMenu
     private readonly List<string> packLines;
     private readonly bool hasGmcm;
     private readonly IReadOnlyList<(string Label, string Tooltip, Action Run)> debugActions;
+    private readonly IReadOnlyList<(string Label, string Tooltip, Action Run)> combatActions;
     private readonly List<Row> rows = new();
     private int scroll;
     private int visible;
@@ -52,13 +53,15 @@ internal sealed class SettingsMenu : IClickableMenu
     private bool focusShown;
 
     public SettingsMenu(ModConfig config, Action changed, List<string> packLines, bool hasGmcm,
-        IReadOnlyList<(string Label, string Tooltip, Action Run)>? debugActions = null)
+        IReadOnlyList<(string Label, string Tooltip, Action Run)>? debugActions = null,
+        IReadOnlyList<(string Label, string Tooltip, Action Run)>? combatActions = null)
     {
         this.config = config;
         this.changed = changed;
         this.packLines = packLines;
         this.hasGmcm = hasGmcm;
         this.debugActions = debugActions ?? Array.Empty<(string, string, Action)>();
+        this.combatActions = combatActions ?? Array.Empty<(string, string, Action)>();
         BuildRows();
         Layout();
         if (Game1.options.SnappyMenus)
@@ -69,8 +72,13 @@ internal sealed class SettingsMenu : IClickableMenu
     {
         rows.Clear();
         string? section = null;
-        foreach (var s in SettingsCatalog.All)
+        var all = SettingsCatalog.All;
+        for (int i = 0; i < all.Count; i++)
         {
+            var s = all[i];
+            // The Combat lab only shows (and only works) while Debug tools is on.
+            if (s.DebugOnly && !config.DebugTools)
+                continue;
             if (s.Section != section)
             {
                 section = s.Section;
@@ -81,6 +89,12 @@ internal sealed class SettingsMenu : IClickableMenu
             if (s.Id == nameof(ModConfig.DebugTools) && config.DebugTools)
             {
                 foreach (var (label, tooltip, run) in debugActions)
+                    rows.Add(new Row { Text = label, Act = run, Tooltip = tooltip });
+            }
+            // The Combat lab's buttons follow its last setting.
+            if (s.Section == SettingsCatalog.CombatLab && (i == all.Count - 1 || all[i + 1].Section != SettingsCatalog.CombatLab))
+            {
+                foreach (var (label, tooltip, run) in combatActions)
                     rows.Add(new Row { Text = label, Act = run, Tooltip = tooltip });
             }
         }
@@ -169,7 +183,7 @@ internal sealed class SettingsMenu : IClickableMenu
                 if (delta != 0)
                 {
                     int before = s.GetNumber(config);
-                    s.SetNumber(config, before + delta);
+                    s.SetNumber(config, s.Stepped(before, delta));
                     Game1.playSound(s.GetNumber(config) != before ? "smallSelect" : "cancel");
                     changed();
                     return;
@@ -299,7 +313,7 @@ internal sealed class SettingsMenu : IClickableMenu
         if (s.Kind == SettingKind.Number)
         {
             int before = s.GetNumber(config);
-            s.SetNumber(config, before + delta);
+            s.SetNumber(config, s.Stepped(before, delta));
             Game1.playSound(s.GetNumber(config) != before ? "smallSelect" : "cancel");
             if (s.GetNumber(config) != before)
                 changed();
