@@ -200,4 +200,14 @@ if [ -n "$GAME" ]; then
   export LD_LIBRARY_PATH="$GAME${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 log "command: ${CMD[*]}"
+# Co-op needs the game's Galaxy libraries; note whether they're there and load their dependencies.
+if [ -n "$GAME" ]; then
+  for f in libGalaxy64.so libGalaxyCSharpGlue.so; do
+    if [ -f "$GAME/$f" ]; then
+      log "$f: present, $(clean env LD_LIBRARY_PATH="$GAME" ldd "$GAME/$f" 2>&1 | grep -c 'not found') missing dependencies"
+    else
+      log "$f: MISSING from the game folder"
+    fi
+  done
+fi
 exec "${CMD[@]}"

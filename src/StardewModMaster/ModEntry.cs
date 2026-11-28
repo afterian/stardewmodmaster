@@ -41,6 +41,7 @@ public sealed class ModEntry : Mod
         pack = new PackInfo(helper, Monitor, config);
         pack.Register();
         diagnostics = new Diagnostics(helper, Monitor, pack);
+        Diagnostics.PreloadOnlineLibraries(Monitor);
 
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
         helper.Events.Input.ButtonsChanged += OnButtonsChanged;

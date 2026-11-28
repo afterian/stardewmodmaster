@@ -113,6 +113,44 @@ internal sealed class Diagnostics
         return list;
     }
 
+    /// <summary>What <see cref="PreloadOnlineLibraries"/> did, for the debug report.</summary>
+    public static readonly List<string> PreloadResults = new();
+
+    /// <summary>
+    /// Loads the game's Galaxy libraries (co-op) from the game folder by full path, on Linux and macOS.
+    /// The game asks for them by bare name once Steam answers, a few seconds after start-up, and on the
+    /// Steam Deck under SMAPI that lookup can miss the game folder ("libGalaxyCSharpGlue: cannot open
+    /// shared object file"), leaving Co-op stuck on "Connecting to online services". A library that is
+    /// already loaded is found by name, so loading them first (libGalaxy64 before the glue that needs it)
+    /// makes the game's own lookup succeed. Called from the mod entry, before that happens.
+    /// </summary>
+    public static void PreloadOnlineLibraries(IMonitor monitor)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        foreach (string name in NativeLibraryNames.Where(n => n.Contains("Galaxy")))
+        {
+            string path = Path.Combine(Constants.GamePath, name);
+            string result;
+            if (!File.Exists(path))
+                result = $"{name}: missing from the game folder ({Constants.GamePath})";
+            else
+            {
+                try
+                {
+                    System.Runtime.InteropServices.NativeLibrary.Load(path);
+                    result = $"{name}: preloaded";
+                }
+                catch (Exception ex)
+                {
+                    result = $"{name}: couldn't load: {ex.Message}";
+                }
+            }
+            PreloadResults.Add(result);
+            monitor.Log("Online libraries: " + result, result.EndsWith("preloaded") ? LogLevel.Info : LogLevel.Warn);
+        }
+    }
+
     /// <summary>SMAPI's log for this session.</summary>
     public static string SmapiLogPath => Path.Combine(Constants.DataPath, "ErrorLogs", "SMAPI-latest.txt");
 
@@ -169,6 +207,8 @@ internal sealed class Diagnostics
         sb.AppendLine($"Online services: {OnlineStatus().Detail}");
         foreach (var lib in NativeLibraries())
             sb.AppendLine($"  {lib.Name}: {lib.Detail}");
+        foreach (string line in PreloadResults)
+            sb.AppendLine($"  at start-up: {line}");
         sb.AppendLine($"LD_LIBRARY_PATH={Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") ?? "-"}");
         sb.AppendLine($"LD_PRELOAD={Environment.GetEnvironmentVariable("LD_PRELOAD") ?? "-"}");
         sb.AppendLine($"Save loaded: {(Context.IsWorldReady ? Constants.SaveFolderName + (Context.IsMultiplayer ? ", multiplayer" : "") : "no")}");
