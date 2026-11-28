@@ -26,13 +26,69 @@ function Upload-Asset([string]$Repo, $ReleaseId, [string]$File, [string]$Name, [
   Invoke-RestMethod -Method POST -Uri $url -Headers $headers -InFile $File -ContentType $ContentType -ErrorAction Stop
 }
 
-function Get-OrCreate-Release([string]$Repo, [string]$Tag, [string]$Sha) {
+function Get-OrCreate-Release([string]$Repo, [string]$Tag, [string]$Sha, [string]$Name = "Test build (Steam Decks)", [string]$Body = "Rolling test build.") {
   try { return Invoke-GhApi GET "repos/$Repo/releases/tags/$Tag" $null } catch { }
   Invoke-GhApi POST "repos/$Repo/releases" @{
-    tag_name = $Tag; target_commitish = $Sha; name = "Test build (Steam Decks)"
-    body = "Rolling test build."; prerelease = $true; make_latest = "false"
+    tag_name = $Tag; target_commitish = $Sha; name = $Name
+    body = $Body; prerelease = $true; make_latest = "false"
   }
 }
+
+# Uploads a play-test run's results to this repo's "selftest-results" release, so Claude (or you) can read
+# them from anywhere: <Name>-<sha7>.txt (the report) and <Name>-<sha7>.zip (report, crash notes, SMAPI log,
+# fight log, screenshots), plus <Name>-latest.* copies. Keeps the newest 40 runs. Never throws.
+function Publish-SelfTestResults([string]$Repo, [string]$Sha, [string]$Name, [string]$Work, [string]$ModsDir) {
+  try {
+    $short = if ($Sha.Length -ge 7) { $Sha.Substring(0, 7) } else { $Sha }
+    $out = Join-Path $Work "results"
+    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    foreach ($f in @("report.txt", "report.json", "selftest-crash.txt", "SMAPI-latest.txt")) {
+      $p = Join-Path $Work $f
+      if (Test-Path $p) { Copy-Item $p $out }
+    }
+    $fight = Get-ChildItem $ModsDir -Recurse -Filter "fight-log.csv" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($fight) { Copy-Item $fight.FullName $out }
+    $shots = Join-Path $Work "shots"
+    if (Test-Path $shots) { Copy-Item $shots (Join-Path $out "shots") -Recurse }
+    $zip = Join-Path $Work "results.zip"
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+    Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip -Force
+
+    $rel = Get-OrCreate-Release $Repo "selftest-results" $Sha "Play-test results" "In-game play-test results from the PC: <mod>-<commit>.txt is the report, the .zip has the logs, fight log and screenshots. Written by deploy/pc/selftest.ps1 -Publish."
+    $assets = @(Invoke-GhApi GET "repos/$Repo/releases/$($rel.id)/assets?per_page=100" $null)
+    $names = @("$Name-$short.txt", "$Name-$short.zip", "$Name-latest.txt", "$Name-latest.zip")
+    foreach ($a in $assets) { if ($names -contains $a.name) { Invoke-GhApi DELETE "repos/$Repo/releases/assets/$($a.id)" $null | Out-Null } }
+    $report = Join-Path $Work "report.txt"
+    if (Test-Path $report) {
+      Upload-Asset $Repo $rel.id $report "$Name-$short.txt" "text/plain" | Out-Null
+      Upload-Asset $Repo $rel.id $report "$Name-latest.txt" "text/plain" | Out-Null
+    }
+    Upload-Asset $Repo $rel.id $zip "$Name-$short.zip" "application/zip" | Out-Null
+    Upload-Asset $Repo $rel.id $zip "$Name-latest.zip" "application/zip" | Out-Null
+
+    # Keep the newest 40 runs (each run is a .txt and a .zip).
+    $runs = @(Invoke-GhApi GET "repos/$Repo/releases/$($rel.id)/assets?per_page=100" $null) |
+      Where-Object { $_.name -notlike "*-latest.*" } | Sort-Object created_at -Descending
+    if ($runs.Count -gt 80) { $runs | Select-Object -Skip 80 | ForEach-Object { Invoke-GhApi DELETE "repos/$Repo/releases/assets/$($_.id)" $null | Out-Null } }
+    Write-Host "Results uploaded: https://github.com/$Repo/releases/tag/selftest-results ($Name-$short)"
+  } catch {
+    Write-Host "Couldn't upload the results: $($_.Exception.Message)" -ForegroundColor Yellow
+  }
+}
+
+# A play-test that couldn't run because the game was open waits here, and runs once the game is closed.
+function Get-PendingSelfTests {
+  Get-ChildItem $Global:SMMDir -Filter "selftest-pending-*.json" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime | ForEach-Object { try { Get-Content $_.FullName -Raw | ConvertFrom-Json | Add-Member -NotePropertyName File -NotePropertyValue $_.FullName -PassThru } catch { } }
+}
+
+function Add-PendingSelfTest([string]$Name, [hashtable]$Run) {
+  $Run.Name = $Name
+  $Run | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $Global:SMMDir "selftest-pending-$Name.json") -Encoding UTF8
+}
+
+function Test-GameOpen { [bool](Get-Process -Name "StardewModdingAPI", "Stardew Valley" -ErrorAction SilentlyContinue) }
 
 # Upload under a temporary name, delete the old zip, then rename, so a Deck never sees a release without a zip.
 function Publish-Zip([string]$Repo, [string]$Tag, [string]$Zip, [string]$Version, [string]$Notes, [string]$Sha, [string]$AssetBase = "StardewModMaster", [switch]$KeepNotes, [string]$Ext = ".zip") {

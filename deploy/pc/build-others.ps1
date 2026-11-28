@@ -34,7 +34,14 @@ foreach ($mod in $mods) {
       Write-Host "  ${name}: $($mod.project) isn't in the repo yet; skipping this commit"
     } else {
       & (Join-Path $PSScriptRoot "build-and-publish.ps1") -Source $work -Label $branch -Project $mod.project -Name $name -ModRepo $mod.repo
-      Write-Host $(if ($LASTEXITCODE -eq 0) { "  ${name}: published" } else { "  ${name}: build failed; waiting for its next commit" })
+      $built = ($LASTEXITCODE -eq 0)
+      Write-Host $(if ($built) { "  ${name}: published" } else { "  ${name}: build failed; waiting for its next commit" })
+      # Pack mods that list play-tests ("selftest": "<scenario ids>") get them on every new build, with the whole pack.
+      if ($built -and $mod.selftest -and $s.SelfTest -eq $true) {
+        $minutes = if ($mod.selftestMinutes) { [int]$mod.selftestMinutes } else { 8 }
+        Add-PendingSelfTest $name @{ Sha = $remote; Source = (Join-Path $SMMDir "build"); ZipDir = (Join-Path $env:TEMP "StardewModMaster-zip"); StatusRepo = $mod.repo; Only = $mod.selftest; Pack = $true; Minutes = $minutes }
+        Write-Host "  ${name}: play-test queued ($($mod.selftest))"
+      }
     }
     Set-Content -Path $state -Value $remote   # remember it either way, so a broken commit isn't rebuilt every minute
   } catch {

@@ -54,6 +54,22 @@ Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting
 - Console: `smm_report`, `smm_mods`, `smm_online` (is co-op connected?), `smm_errors [all] [mod name]`,
   `smm_give <qualified id> [count]` (needs Debug tools).
 
+## Play-tests on every build, results on GitHub
+
+With `deploy\selftest.bat -Watcher on`, the PC build watcher queues a play-test for every new build: Mod Master's own
+scenarios for a Mod Master commit, and for a pack mod whose `deploy/mods.json` entry has `"selftest": "<scenario ids>"`
+(Stardew Baddies), those scenarios with the whole pack. Queued runs start one a minute, **only while the game is
+closed**: open the game and they wait (`%LOCALAPPDATA%\StardewModMaster\selftest-pending-<mod>.json`), close it and
+the next one runs within a minute. A newer build of the same mod replaces its waiting run.
+
+Each run sets a `pc-selftest` tick or cross on the commit (in that mod's repo) and uploads its results to this repo's
+[`selftest-results`](https://github.com/afterian/stardewmodmaster/releases/tag/selftest-results) release:
+`<mod>-<commit>.txt` (the report) and `<mod>-<commit>.zip` (report.txt/.json, selftest-crash.txt, SMAPI-latest.txt,
+fight-log.csv, screenshots), plus `<mod>-latest.*`. The newest 40 runs are kept.
+
+Reading them from a cloud session: `gh api repos/afterian/stardewmodmaster/releases/tags/selftest-results --jq '.assets[]|.name+" "+.url'`,
+then `gh api -H "Accept: application/octet-stream" <asset url> > report.txt`.
+
 ## Combat lab (tuning Stardew Baddies)
 
 Turn on **Debug tools** (F8 or both thumbsticks): the settings menu then shows a **Combat lab** section. Everything

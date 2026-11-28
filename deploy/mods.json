@@ -1,5 +1,5 @@
 {
-  "_comment": "The mod pack: every mod the PC watcher builds and the Steam Decks install. Each mod's zip goes to this repo's test-latest release (StardewModMaster-test.zip for Mod Master itself, <name>-test.mod for the others, also zips); the Decks install all of them on every start. Add a mod: copy an entry. project = the SMAPI mod's .csproj (its manifest.json sits next to it). Remove a mod: delete its line (the Decks keep the last copy they installed until you delete its Mods folder).",
+  "_comment": "The mod pack: every mod the PC watcher builds and the Steam Decks install. Each mod's zip goes to this repo's test-latest release (StardewModMaster-test.zip for Mod Master itself, <name>-test.mod for the others, also zips); the Decks install all of them on every start. Add a mod: copy an entry. project = the SMAPI mod's .csproj (its manifest.json sits next to it). Play-test a mod on each build: selftest = the Mod Master scenario ids to run with the whole pack (needs deploy\\selftest.bat -Watcher on; results on the selftest-results release), selftestMinutes = how long a run may take. Remove a mod: delete its line (the Decks keep the last copy they installed until you delete its Mods folder).",
   "mods": [
     { "name": "StardewModMaster",   "repo": "afterian/stardewmodmaster",   "branch": "main", "project": "src/StardewModMaster/StardewModMaster.csproj" },
     { "name": "StardewEnergistics", "repo": "afterian/stardewenergistics", "branch": "main", "project": "src/StardewEnergistics/StardewEnergistics.csproj" },
@@ -7,6 +7,6 @@
     { "name": "StardewFisherman",   "repo": "afterian/stardewfisherman",   "branch": "main", "project": "src/StardewFisherman/StardewFisherman.csproj" },
     { "name": "StardewMeow",        "repo": "afterian/stardewmeow",        "branch": "main", "project": "src/StardewMeow/StardewMeow.csproj" },
     { "name": "StardewThaumaturge", "repo": "afterian/stardewthaumaturge", "branch": "main", "project": "src/StardewThaumaturge/StardewThaumaturge.csproj" },
-    { "name": "StardewBaddies",     "repo": "afterian/stardewbaddies",     "branch": "main", "project": "src/StardewBaddies/StardewBaddies.csproj" }
+    { "name": "StardewBaddies",     "repo": "afterian/stardewbaddies",     "branch": "main", "project": "src/StardewBaddies/StardewBaddies.csproj", "selftest": "startup,pack,combat-lab", "selftestMinutes": 8 }
   ]
 }

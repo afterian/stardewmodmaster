@@ -10,9 +10,13 @@
 #   deploy\selftest.bat -Only pack,speed            only these scenarios
 #   deploy\selftest.bat -Save "Farm_123456789"      this save instead of the latest
 #   deploy\selftest.bat -Slow           slow, with a screenshot at each shown step
-#   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build (off: -Watcher off)
+#   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build of Mod Master and of
+#                                       the pack mods that list play-tests in deploy\mods.json (off: -Watcher off)
 #
-# Exit code: 0 all passed, 1 something failed, 2 couldn't run (game open, timeout, build failed).
+# With -Publish (the watcher uses it) the result is a pc-selftest tick or cross on the commit, and the report,
+# logs, fight log and screenshots go to this repo's "selftest-results" release (see docs/testing.md).
+#
+# Exit code: 0 all passed, 1 something failed, 2 couldn't run (timeout, build failed), 3 the game is open (try later).
 # Windows PowerShell 5.1.
 param(
   [string]$Source = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
@@ -25,6 +29,8 @@ param(
   [switch]$Online,               # check Steam's online services even though Steam doesn't start the game here
   [switch]$Pack,                 # add the rest of the pack (downloaded from the test-latest release)
   [string]$Commit = "",          # with -Publish: the commit to mark
+  [string]$StatusRepo = "",      # with -Publish: the repo that commit is in (default: Mod Master's)
+  [string]$ResultName = "StardewModMaster",   # with -Publish: name of the results on the selftest-results release
   [switch]$Publish,              # set a pc-selftest tick/cross on the commit
   [ValidateSet("", "on", "off")][string]$Watcher = ""
 )
@@ -64,8 +70,8 @@ if (-not $GamePath) { Done 2 "Game path not found. Run deploy\setup-pc.bat or pa
 $smapi = Join-Path $GamePath "StardewModdingAPI.exe"
 if (-not (Test-Path $smapi)) { Done 2 "SMAPI not found at $smapi. Pass -GamePath." }
 
-if (Get-Process -Name "StardewModdingAPI", "Stardew Valley" -ErrorAction SilentlyContinue) {
-  Done 2 "Stardew Valley is already running. Close it and run the self-test again."
+if (Test-GameOpen) {
+  Done 3 "Stardew Valley is already running. Close it and run the self-test again."
 }
 
 # ---- Build (or take the given zip)
@@ -115,7 +121,7 @@ $env:SMM_SELFTEST_EXPECT = ($expect -join ",")
 $env:SMM_SELFTEST_SAVE = $Save
 $env:SMM_SELFTEST_ONLY = $Only
 $shots = Join-Path $work "shots"
-if ($Slow) { if (Test-Path $shots) { Remove-Item $shots -Recurse -Force } }
+if (Test-Path $shots) { Remove-Item $shots -Recurse -Force }   # only this run's screenshots get uploaded
 $env:SMM_SELFTEST_SHOTS = $shots
 $env:SMM_SELFTEST_HOLD = ""
 $env:SMM_SELFTEST_SLOW = $(if ($Slow) { "1" } else { "" })
@@ -165,7 +171,9 @@ if ($Publish) {
   $sha = $Commit
   if (-not $sha) { $sha = (git -C $Source rev-parse HEAD).Trim() }
   $state = if ($code -eq 0) { "success" } else { "failure" }
-  Set-CommitStatus $s.Repo $sha $state $(if ($code -eq 0) { "Self-test passed." } else { "Self-test failed. See the local report." }) "pc-selftest"
+  $on = if ($StatusRepo) { $StatusRepo } else { $s.Repo }
+  Set-CommitStatus $on $sha $state $(if ($code -eq 0) { "Play-test passed. $summary" } else { "Play-test failed. $summary" }) "pc-selftest"
+  Publish-SelfTestResults $s.Repo $sha $ResultName $work $mods
 }
 
 Done $code $summary
