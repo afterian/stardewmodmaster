@@ -93,8 +93,15 @@ internal static class Scenarios
 
     private static IEnumerable<object?> Online(TestContext c)
     {
-        if (!Diagnostics.StartedBySteam)
-            c.Skip("not started from Steam (Steam's online services only connect when Steam starts the game)");
+        c.Step("load the game's native online libraries");
+        foreach (var lib in c.S.Diagnostics.NativeLibraries())
+            c.Check($"{lib.Name} is in the game folder and loads", lib.Loads, lib.Detail);
+        // SMM_SELFTEST_ONLINE=1 (selftest.ps1 -Online) checks the connection even when Steam didn't start the game.
+        if (!Diagnostics.StartedBySteam && Environment.GetEnvironmentVariable("SMM_SELFTEST_ONLINE") != "1")
+        {
+            c.Log("not started from Steam, so the connection itself isn't checked", StardewModdingAPI.LogLevel.Info);
+            yield break;
+        }
         c.Step("wait for the game's online services");
         yield return Wait.Until(() => c.S.Diagnostics.OnlineStatus().Finished != false, "online services finish connecting", 60 * 30);
         var (finished, networking, detail) = c.S.Diagnostics.OnlineStatus();

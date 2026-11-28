@@ -131,7 +131,7 @@ internal sealed class TestRunner
                     Game1.addHUDMessage(new HUDMessage("Play-test done. This session is never saved.", HUDMessage.newQuest_type));
                 }
                 else if (!auto)
-                    Game1.addHUDMessage(new HUDMessage($"Play-test: {report.Result} ({report.Passed} passed, {report.Failed + report.Crashed} failed). Report in the SMAPI log.", HUDMessage.newQuest_type));
+                    ShowOnScreen(report);
                 else if (auto)
                     Quit(report.Failed == 0 && report.Crashed == 0 ? 0 : 1);
             }
@@ -200,6 +200,20 @@ internal sealed class TestRunner
         if (!string.IsNullOrWhiteSpace(named))
             return saves.FirstOrDefault(s => string.Equals(s, named, StringComparison.OrdinalIgnoreCase));
         return saves.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// After a run started in game (settings menu or console), shows the result in a dialogue box, with the failed
+    /// checks and why, so it can be read on a Steam Deck without the console.
+    /// </summary>
+    private static void ShowOnScreen(Report report)
+    {
+        var lines = new List<string> { $"Play-test {report.Result}: {report.Passed} passed, {report.Failed + report.Crashed} failed, {report.Skipped} skipped." };
+        foreach (var c in report.Checks.Where(c => !c.Passed).Take(4))
+            lines.Add($"{c.Scenario}: {c.Name} ({c.Detail.Split(';')[0]})");
+        if (report.Checks.All(c => c.Passed))
+            lines.Add("Every check passed.");
+        Game1.drawObjectDialogue(string.Join("^", lines));
     }
 
     private void Quit(int code)

@@ -14,7 +14,7 @@ report and quits **without saving**. Exit code 0 = all passed, 1 = something fai
 
 - `-Pack` adds every other mod of the pack from the `test-latest` release, so the run checks they all load
   and work together.
-- `-Only pack,online`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-TimeoutMinutes 6`.
+- `-Only pack,online`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-Online` (check the connection even though the script, not Steam, starts the game), `-TimeoutMinutes 6`.
 - `-Watcher on` makes the PC build watcher play-test each new build (a `pc-selftest` tick or cross on GitHub).
 
 **In a game you're playing (PC or Deck):** turn on **Debug tools** in the Mod Master settings (F8 or both
@@ -34,7 +34,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | coverage | Every scenario on the coverage list (`PlayTestCoverage`) exists, and every one here is on it |
 | startup | config.json loads and is in range; the menu key parses; every setting has a menu line |
 | pack | Every mod in the Mods folder loaded; no pack mod logged an error |
-| online | Steam's online services connect, as the Co-op screen needs (skipped when Steam didn't start the game) |
+| online | The native online libraries (Galaxy, Steam) are in the game folder and load, with the system's reason if not; and when Steam started the game (or `-Online`), the online services connect as the Co-op screen needs |
 | settings-menu | The menu opens and shows every setting; a toggle click flips and saves; arrows change and stop at the limit; Debug buttons appear; reset restores defaults |
 | speed | The speed buff turns on, follows a change, and comes off |
 | morning | In a scratch room: a chicken gets petted, a worn fence repaired, a dry crop watered; with the tweaks off nothing changes |

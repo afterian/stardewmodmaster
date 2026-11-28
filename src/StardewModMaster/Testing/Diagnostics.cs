@@ -78,6 +78,41 @@ internal sealed class Diagnostics
         return null;
     }
 
+    /// <summary>The game's native online libraries for this platform (Galaxy runs co-op invites; Steam the rest).</summary>
+    public static string[] NativeLibraryNames =>
+        OperatingSystem.IsWindows() ? new[] { "Galaxy64.dll", "GalaxyCSharpGlue.dll", "steam_api64.dll" }
+        : OperatingSystem.IsMacOS() ? new[] { "libGalaxy64.dylib", "libGalaxyCSharpGlue.dylib", "libsteam_api.dylib" }
+        : new[] { "libGalaxy64.so", "libGalaxyCSharpGlue.so", "libsteam_api.so" };
+
+    /// <summary>
+    /// For each native online library: is it in the game folder, and does it load? A load failure gives the
+    /// system's own reason (a missing file, a missing dependency, wrong architecture), which is what tells
+    /// "Connecting to online services" problems apart.
+    /// </summary>
+    public List<(string Name, bool Exists, bool Loads, string Detail)> NativeLibraries()
+    {
+        var list = new List<(string, bool, bool, string)>();
+        foreach (string name in NativeLibraryNames)
+        {
+            string path = Path.Combine(Constants.GamePath, name);
+            if (!File.Exists(path))
+            {
+                list.Add((name, false, false, "missing from the game folder"));
+                continue;
+            }
+            try
+            {
+                System.Runtime.InteropServices.NativeLibrary.Load(path);
+                list.Add((name, true, true, $"loads ({new FileInfo(path).Length} bytes)"));
+            }
+            catch (Exception ex)
+            {
+                list.Add((name, true, false, ex.Message));
+            }
+        }
+        return list;
+    }
+
     /// <summary>SMAPI's log for this session.</summary>
     public static string SmapiLogPath => Path.Combine(Constants.DataPath, "ErrorLogs", "SMAPI-latest.txt");
 
@@ -132,6 +167,10 @@ internal sealed class Diagnostics
         sb.AppendLine($"Working folder: {Environment.CurrentDirectory}");
         sb.AppendLine($"Game folder: {Constants.GamePath}");
         sb.AppendLine($"Online services: {OnlineStatus().Detail}");
+        foreach (var lib in NativeLibraries())
+            sb.AppendLine($"  {lib.Name}: {lib.Detail}");
+        sb.AppendLine($"LD_LIBRARY_PATH={Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") ?? "-"}");
+        sb.AppendLine($"LD_PRELOAD={Environment.GetEnvironmentVariable("LD_PRELOAD") ?? "-"}");
         sb.AppendLine($"Save loaded: {(Context.IsWorldReady ? Constants.SaveFolderName + (Context.IsMultiplayer ? ", multiplayer" : "") : "no")}");
         sb.AppendLine();
         sb.AppendLine("Mod pack:");
