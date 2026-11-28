@@ -602,7 +602,7 @@ internal sealed class TestRunner
         public string ToText()
         {
             var sb = new StringBuilder();
-            string version = typeof(SelfTestRunner).Assembly.GetName().Version?.ToString() ?? "?";
+            string version = typeof(TestRunner).Assembly.GetName().Version?.ToString() ?? "?";
             sb.Append($"Stardew Mod Master play-test, {Started:yyyy-MM-dd HH:mm:ss}, {(Ended - Started).TotalSeconds:0.0}s, mod {version}, Stardew {Game1.version}, {(Throwaway ? "launched session" : "console run")}\n");
             foreach (var (id, status, detail) in Outcomes)
             {

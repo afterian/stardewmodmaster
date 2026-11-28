@@ -53,7 +53,8 @@ internal sealed class MorningTweaks
                 {
                     foreach (FarmAnimal animal in location.animals.Values.ToList())
                     {
-                        if (animal.wasPet.Value)
+                        // Auto-petting (like the Auto-Petter) sets wasAutoPet in 1.6, not wasPet.
+                        if (animal.wasPet.Value || animal.wasAutoPet.Value)
                             continue;
                         animal.pet(Game1.player, is_auto_pet: true);
                         petted++;

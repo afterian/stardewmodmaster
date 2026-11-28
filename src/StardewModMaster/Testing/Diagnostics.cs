@@ -30,9 +30,19 @@ internal sealed class Diagnostics
 
     public string ReportPath => Path.Combine(helper.DirectoryPath, "debug-report.txt");
 
+    /// <summary>Steam's launch variables as they were when the mod loaded. Read once, early (the
+    /// mod entry builds a Diagnostics before the game starts Steam): the game's own Steam start-up
+    /// sets SteamAppId on itself afterwards, even when Steam didn't start it.</summary>
+    private static readonly string? LaunchSteamAppId, LaunchSteamGameId;
+
+    static Diagnostics()
+    {
+        LaunchSteamAppId = Environment.GetEnvironmentVariable("SteamAppId");
+        LaunchSteamGameId = Environment.GetEnvironmentVariable("SteamGameId");
+    }
+
     /// <summary>True when Steam started the game (it sets these for the game and everything it starts).</summary>
-    public static bool StartedBySteam =>
-        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SteamAppId")) || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SteamGameId"));
+    public static bool StartedBySteam => !string.IsNullOrEmpty(LaunchSteamAppId) || !string.IsNullOrEmpty(LaunchSteamGameId);
 
     /// <summary>
     /// The game's online services (what the Co-op screen waits for), read from the game's SDK helper.
@@ -117,7 +127,7 @@ internal sealed class Diagnostics
         var sb = new StringBuilder();
         sb.AppendLine($"Stardew Mod Master debug report, {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"Game {Game1.version}, SMAPI {Constants.ApiVersion}, {Constants.TargetPlatform} ({Environment.OSVersion}), .NET {Environment.Version}");
-        sb.AppendLine($"Started by Steam: {(StartedBySteam ? "yes" : "no")} (SteamAppId={Environment.GetEnvironmentVariable("SteamAppId") ?? "-"}, SteamGameId={Environment.GetEnvironmentVariable("SteamGameId") ?? "-"})");
+        sb.AppendLine($"Started by Steam: {(StartedBySteam ? "yes" : "no")} (at launch: SteamAppId={LaunchSteamAppId ?? "-"}, SteamGameId={LaunchSteamGameId ?? "-"})");
         sb.AppendLine($"Command line: {string.Join(" ", Environment.GetCommandLineArgs())}");
         sb.AppendLine($"Working folder: {Environment.CurrentDirectory}");
         sb.AppendLine($"Game folder: {Constants.GamePath}");

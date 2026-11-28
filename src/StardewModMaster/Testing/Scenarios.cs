@@ -120,7 +120,7 @@ internal static class Scenarios
 
             c.Step("click the 'Fences never break' checkbox");
             bool before = cfg.NoFenceDecay;
-            c.Click(menu!, menu.RowOf(nameof(ModConfig.NoFenceDecay)));
+            c.Click(menu!, menu!.RowOf(nameof(ModConfig.NoFenceDecay)));
             c.CheckEqual("clicking a toggle flips it", !before, cfg.NoFenceDecay);
             c.Check("the change is saved to config.json", File.ReadAllText(configPath).Contains($"\"NoFenceDecay\": {(!before).ToString().ToLowerInvariant()}"));
 
@@ -195,7 +195,7 @@ internal static class Scenarios
             c.Step("put an unpetted chicken, a worn fence and a dry crop in the scratch room");
             animal = new FarmAnimal("White Chicken", 1_000_000 + Game1.random.Next(1, 1_000_000), c.Player.UniqueMultiplayerID);
             animal.Position = c.T(5, 3) * Game1.tileSize;
-            animal.wasPet.Value = false;
+            animal.wasPet.Value = animal.wasAutoPet.Value = false;
             c.Loc.animals.Add(animal.myID.Value, animal);
 
             var placed = c.Place("(O)322", c.T(2, 0)); // Wood Fence
@@ -213,7 +213,7 @@ internal static class Scenarios
         yield return Wait.Ticks(2);
         c.Step("run the morning pass on the scratch room");
         var result = c.S.Morning.Run(new[] { c.Loc });
-        c.Check("the chicken is petted", animal.wasPet.Value);
+        c.Check("the chicken is petted", IsPetted(animal));
         c.CheckEqual("one animal counted", 1, result.Petted);
         c.Check("the fence is repaired to full", fence.health.Value >= fence.maxHealth.Value, $"health {fence.health.Value}/{fence.maxHealth.Value}");
         c.CheckEqual("the crop is watered", HoeDirt.watered, dirt.state.Value);
@@ -225,12 +225,15 @@ internal static class Scenarios
         yield return Wait.Ticks(2);
         c.Step("run the morning pass with every tweak off");
         result = c.S.Morning.Run(new[] { c.Loc });
-        c.Check("off: the chicken isn't petted", !animal.wasPet.Value);
+        c.Check("off: the chicken isn't petted", !IsPetted(animal));
         c.Check("off: the fence stays worn", fence.health.Value <= 1);
         c.CheckEqual("off: the crop stays dry", HoeDirt.dry, dirt.state.Value);
         c.CheckEqual("off: nothing counted", default(Tweaks.MorningResult), result);
         c.Reset();
     }
+
+    /// <summary>Petted today, by hand (wasPet) or automatically (wasAutoPet, what the morning pass sets).</summary>
+    private static bool IsPetted(FarmAnimal a) => a.wasPet.Value || a.wasAutoPet.Value;
 
     private static IEnumerable<object?> MorningFarm(TestContext c)
     {
@@ -250,7 +253,7 @@ internal static class Scenarios
         var result = c.S.Morning.Run();
         var animals = new List<FarmAnimal>();
         Utility.ForEachLocation(l => { animals.AddRange(l.animals.Values); return true; });
-        c.Check("every farm animal is petted", animals.All(a => a.wasPet.Value), $"{animals.Count(a => !a.wasPet.Value)} of {animals.Count} not petted");
+        c.Check("every farm animal is petted", animals.All(IsPetted), $"{animals.Count(a => !IsPetted(a))} of {animals.Count} not petted");
         c.Check("every pet bowl is full", farm.buildings.OfType<PetBowl>().All(b => b.watered.Value));
         c.Check("every fence is whole", farm.objects.Values.OfType<Fence>().All(f => f.health.Value >= f.maxHealth.Value));
         c.Log($"farm: {animals.Count} animals, {farm.buildings.OfType<PetBowl>().Count()} bowls, {farm.objects.Values.OfType<Fence>().Count()} fences; {result}");

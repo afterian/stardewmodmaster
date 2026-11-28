@@ -45,7 +45,7 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
         helper.Events.Input.ButtonsChanged += OnButtonsChanged;
         helper.ConsoleCommands.Add("modmaster", "Opens the Stardew Mod Master settings menu.", (_, _) => OpenMenu());
-        new DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
+        new Testing.DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
 
         tester = new TestRunner(helper, Monitor, new TestServices
         {
