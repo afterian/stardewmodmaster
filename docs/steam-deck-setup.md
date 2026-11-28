@@ -107,7 +107,7 @@ read -rsp "Paste the token, then Enter: " T; echo; curl -fsSL -H "Authorization:
 The pack used to be built and installed from the stardewenergistics repo. To move over:
 
 1. **PC:** pull this repo and double-click `deploy\setup-pc.bat` (part 1). It sets up a second watcher, "Stardew Mod Master build watcher", next to the old one. Both can run at the same time.
-2. **Each Deck:** run the new installer (part 3). It points Stardew's Launch Options at `~/stardew-modmaster/launch.sh`, so the old launcher in `~/stardew-energistics` stops being used. The first start reinstalls every mod of the pack from the new release and keeps each mod's `config.json`. You can delete `~/stardew-energistics` afterwards.
+2. **Each Deck:** run the new installer (part 3). It points Stardew's Launch Options at `~/stardew-modmaster/launch.sh`, so the old launcher in `~/stardew-energistics` stops being used. It also deletes the old `~/stardew-energistics` folder (old launcher, its config and logs). The mods already in the game's `Mods` folder stay; the first start updates each one in place from the new release and keeps its `config.json`.
 3. **Once every Deck is moved:** turn the old watcher off (Start menu > **Task Scheduler** > Task Scheduler Library > "Stardew Energistics build watcher" > **Disable**). Then the Energistics repo's `deploy` folder can be cleaned out.
 
 ---

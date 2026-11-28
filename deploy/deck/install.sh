@@ -143,9 +143,20 @@ if [ $STEAM_WAS_RUNNING = 1 ] && ! pgrep -x steam >/dev/null; then
   (setsid steam >/dev/null 2>&1 &)
 fi
 
-# Decks set up before the pack moved here have the old Energistics launcher. Its folder
-# is left alone (the Launch Options now point here instead); delete it whenever you like.
-[ -d "$HOME/stardew-energistics" ] && echo "Note: the old launcher in ~/stardew-energistics is no longer used. It's safe to delete."
+# Decks set up before the pack moved here have the old Energistics launcher in
+# ~/stardew-energistics. Once the Launch Options point here, nothing uses it any more,
+# so remove it (its launcher, config with the old token, and logs). The mods it
+# installed stay in the game's Mods folder; the new launcher updates them in place
+# and keeps each config.json. If the Launch Options couldn't be set, keep it, so the
+# game still starts the old way until they are.
+OLD="$HOME/stardew-energistics"
+if [ -d "$OLD" ]; then
+  if [ $SET_OK = 1 ]; then
+    rm -rf "$OLD" && echo "Removed the old launcher in ~/stardew-energistics (no longer used)."
+  else
+    echo "Kept the old launcher in ~/stardew-energistics until the Launch Options are set."
+  fi
+fi
 
 echo
 if [ $SET_OK = 1 ]; then
