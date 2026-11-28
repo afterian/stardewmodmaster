@@ -3,6 +3,9 @@
 Written 2026-11-28. Nothing here has run yet: it's the plan. Part 1 reviews Mod Master's test API ([test-api.md](test-api.md))
 as a base for these tests. Part 2 lists every Baddies feature and how its test runs.
 
+**Status (2026-11-28):** A1-A3 fixed and G1-G5 built in test API version 2 (see [test-api.md](test-api.md)); G6 is a
+design note there. A4 (moving Mod Master's `baddies-*` scenarios into Baddies) is Baddies' to do with G1 and G2.
+
 ## Part 1: test API review
 
 **How it works.** A mod copies `Api/IModMasterTestApi.cs` and adds scenarios as coroutines over `IPlayTest` in

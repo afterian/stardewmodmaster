@@ -38,7 +38,7 @@ foreach ($mod in $mods) {
       Write-Host $(if ($built) { "  ${name}: published" } else { "  ${name}: build failed; waiting for its next commit" })
       # Pack mods that list play-tests ("selftest": "<scenario ids>") get them on every new build, with the whole pack.
       if ($built -and $mod.selftest -and $s.SelfTest -eq $true) {
-        $minutes = if ($mod.selftestMinutes) { [int]$mod.selftestMinutes } else { 8 }
+        $minutes = if ($mod.selftestMinutes) { [Math]::Min(120, [Math]::Max(1, [int]$mod.selftestMinutes)) } else { 8 }
         Add-PendingSelfTest $name @{ Sha = $remote; Source = (Join-Path $SMMDir "build"); ZipDir = (Join-Path $env:TEMP "StardewModMaster-zip"); StatusRepo = $mod.repo; Only = $mod.selftest; Pack = $true; Minutes = $minutes }
         Write-Host "  ${name}: play-test queued ($($mod.selftest))"
       }

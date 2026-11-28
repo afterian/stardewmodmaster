@@ -7,6 +7,7 @@ using StardewModMaster.Api;
 using StardewModMaster.Core;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.Monsters;
 
 namespace StardewModMaster.Testing;
 
@@ -30,7 +31,7 @@ internal sealed class ModMasterTestApi : IModMasterTestApi
         Prefix = PlayTestIds.PrefixFor(caller.UniqueID);
     }
 
-    public int ApiVersion => 1;
+    public int ApiVersion => 2;
 
     public string Prefix { get; }
 
@@ -79,15 +80,16 @@ internal sealed class ModMasterTestApi : IModMasterTestApi
 
     public string[] ListScenarios() => registry.All.Select(s => s.Id).ToArray();
 
-    /// <summary>"pet-cat" -> "meow:pet-cat" when Meow has one by that name and Mod Master doesn't; "*" -> "meow:*".</summary>
+    /// <summary>"pet-cat" -> "meow:pet-cat" (and "mine-*" -> "meow:mine-*") when it names Meow's and nothing else's; "*" -> "meow:*".</summary>
     private string Qualify(string id)
     {
         id = id.Trim().ToLowerInvariant();
         if (id == "*")
             return Prefix + ":*";
-        if (id.Contains(':') || registry.Find(id) != null)
+        if (id.Contains(':') || registry.All.Any(s => ScenarioSelector.Matches(id, s.Id)))
             return id;
-        return registry.Find(PlayTestIds.Full(Prefix, id)) != null ? PlayTestIds.Full(Prefix, id) : id;
+        string mine = PlayTestIds.Full(Prefix, id);
+        return registry.All.Any(s => ScenarioSelector.Matches(mine, s.Id)) ? mine : id;
     }
 }
 
@@ -136,4 +138,32 @@ internal sealed class PlayTestAdapter : IPlayTest
     public IEnumerable<object?> Visit(GameLocation location, Vector2 origin) => c.Visit(location, origin);
     public IEnumerable<object?> GoHome() => c.GoHome();
     public IEnumerable<object?> TimePasses(int tenMinutes = 1) => c.TimePasses(tenMinutes);
+
+    // API version 2
+    public IFightBot Bot(Monster boss, string style, Func<IEnumerable<Point>>? danger = null) => new FightBotHandle(c.Bot(boss, style, danger), boss);
+    public void SetDials(int bossHealth, int bossDamage, int monsterHealth, int monsterDamage) => c.SetDials(bossHealth, bossDamage, monsterHealth, monsterDamage);
+    public string FightJson(Monster boss) => c.FightJson(boss);
+    public string LastFightJson => c.LastFightJson;
+    public IEnumerable<object?> NewDay() => c.NewDay();
+    public object Screenshot(string caption, int width = 0, int height = 0) => c.Screenshot(caption, width, height);
+}
+
+/// <summary>A fight bot as a mod sees it (<see cref="IFightBot"/>), bound to its boss.</summary>
+internal sealed class FightBotHandle : IFightBot
+{
+    private readonly FightBot bot;
+    private readonly Monster boss;
+
+    public FightBotHandle(FightBot bot, Monster boss)
+    {
+        this.bot = bot;
+        this.boss = boss;
+    }
+
+    public string Style => bot.Style;
+    public void Tick() => bot.Tick(boss);
+    public string Doing => bot.Doing;
+    public int Swings => bot.Swings;
+    public int TicksInDanger => bot.TicksInDanger;
+    public string[] AttacksSeen => bot.AttacksSeen.ToArray();
 }

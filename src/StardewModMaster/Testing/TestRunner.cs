@@ -332,6 +332,22 @@ internal sealed class TestRunner
         private readonly Screenshots shots;
         private readonly string crashPath;
         private ShotStep? pendingShot;
+        private Point? windowBefore;
+        private bool resized;
+
+        /// <summary>Sets the game window's size (windowed mode; in full screen the game keeps the screen's size).</summary>
+        private void ResizeWindow(int width, int height)
+        {
+            try
+            {
+                Game1.game1.SetWindowSize(width, height);
+                ctx?.Log($"window size {width}x{height}");
+            }
+            catch (Exception e)
+            {
+                ctx?.Log($"couldn't set the window to {width}x{height}: {e.Message}", LogLevel.Warn);
+            }
+        }
 
         public Run(IModHelper helper, IMonitor monitor, TestServices services, List<Scenario> scenarios, bool throwaway, Screenshots shots, string reportPath, PlayTestArgs args, Action<string>? events)
         {
@@ -363,6 +379,14 @@ internal sealed class TestRunner
 
             if (shots.Busy)
                 return false; // let the screenshot be taken before anything changes
+            if (windowBefore is { } size && pendingShot == null)
+            {
+                // The sized shot is taken: put the window back and let it settle.
+                windowBefore = null;
+                ResizeWindow(size.X, size.Y);
+                waitTicks = 20;
+                return false;
+            }
             if (waitTicks > 0)
             {
                 waitTicks--;
@@ -370,7 +394,20 @@ internal sealed class TestRunner
             }
             if (pendingShot != null)
             {
-                shots.Request(pendingShot.Caption);
+                if (pendingShot.Width > 0 && windowBefore == null && !resized)
+                {
+                    var now = Game1.game1.Window.ClientBounds;
+                    if (now.Width != pendingShot.Width || now.Height != pendingShot.Height)
+                    {
+                        windowBefore = new Point(now.Width, now.Height);
+                        ResizeWindow(pendingShot.Width, pendingShot.Height);
+                        resized = true;
+                        waitTicks = 30;
+                        return false;
+                    }
+                }
+                resized = false;
+                shots.Request(pendingShot.Caption, pendingShot.Folder, pendingShot.FileName);
                 waitTicks = pendingShot.PauseTicks;
                 pendingShot = null;
                 return false;
@@ -507,15 +544,14 @@ internal sealed class TestRunner
 
             var s = scenarios[index];
             ctx!.Scenario = s.Id;
+            scenarioStarted = DateTime.Now;
+            ctx.Emit($"START {s.Id}: {s.Title}");
             if (s.ThrowawayOnly && !throwaway)
             {
-                outcomes.Add(new(s.Id, "skip", "runs only in a session launched for the self-test"));
-                ctx.Emit($"END {s.Id} skip 0.0s - runs only in a session launched for the self-test");
+                EndScenario("skip", "runs only in a session launched for the self-test");
                 return NextScenario();
             }
             monitor.Log($"[self-test] {s.Id}: {s.Title}", LogLevel.Debug);
-            scenarioStarted = DateTime.Now;
-            ctx.Emit($"START {s.Id}: {s.Title}");
             try
             {
                 ctx.Reset();
@@ -585,6 +621,7 @@ internal sealed class TestRunner
             if (status == "pass" && mine.Count == 0)
                 status = "fail";
             double seconds = (DateTime.Now - scenarioStarted).TotalSeconds;
+            ctx?.RestoreAfterScenario();
             outcomes.Add(new(s.Id, status, detail, seconds, s.Mod));
             ctx?.Emit($"END {s.Id} {status} {seconds:0.0}s{(detail.Length > 0 ? " - " + detail : "")}");
             steps?.Dispose();
@@ -594,6 +631,12 @@ internal sealed class TestRunner
         /// <summary>Puts the player, the backpack and the world back as they were, and builds the report.</summary>
         public Report Finish(bool keep = false)
         {
+            ctx?.RestoreAfterScenario();
+            if (windowBefore is { } size)
+            {
+                windowBefore = null;
+                ResizeWindow(size.X, size.Y);
+            }
             if (keep)
             {
                 // Leave the game as the run left it for the player to look at; give the backpack back.
@@ -677,7 +720,8 @@ internal sealed class TestRunner
 
         public static Report NoSave() => new(DateTime.Now, DateTime.Now, new(), new() { new Outcome("setup", "crash", "no save to load") }, 0, true) { Error = "no save to load" };
 
-        public string Result => Failed == 0 && Crashed == 0 && Passed > 0 ? "PASS" : "FAIL";
+        /// <summary>PASS, FAIL, or SKIP when every scenario was skipped (PlayTestResult.Of).</summary>
+        public string Result => PlayTestResult.Of(Passed, Failed, Crashed, Skipped);
 
         public string ToText()
         {

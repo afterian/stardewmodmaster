@@ -2,7 +2,9 @@
 # scheduled task "Stardew Mod Master build watcher" (made by setup-pc.bat).
 # Every minute it asks GitHub whether 'main' has a new commit. If so it builds
 # that commit in its own copy of the repo and publishes it for the Decks.
-# It only ever reaches out to GitHub; nothing on GitHub can start anything here.
+# It only ever reaches out to GitHub. The one thing GitHub can ask for is a play-test of the mods already in
+# the pack: an issue labelled "play-test" opened by the repo's owner (pick-up-requests.ps1). No code comes
+# from a request; it only picks scenarios, arguments and a time limit.
 $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "common.ps1")
 $s = Get-Settings
@@ -56,7 +58,9 @@ while ($true) {
   }
   # The other mods of the pack (deploy\mods.json). Separate script, so a problem there never stops Mod Master.
   try { & (Join-Path $PSScriptRoot "build-others.ps1") *>> $log } catch { Log "other mods: $($_.Exception.Message)" }
-  # Queued play-tests (Mod Master's and the pack mods'), one per minute, only while the game is closed.
+  # Play-test requests (issues labelled "play-test") join the queue below.
+  try { & (Join-Path $PSScriptRoot "pick-up-requests.ps1") *>> $log } catch { Log "requests: $($_.Exception.Message)" }
+  # Queued play-tests (Mod Master's, the pack mods' and requests), one per minute, only while the game is closed.
   try { & (Join-Path $PSScriptRoot "run-pending-selftests.ps1") *>> $log } catch { Log "play-tests: $($_.Exception.Message)" }
   Start-Sleep -Seconds 60
 }

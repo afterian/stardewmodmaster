@@ -43,7 +43,7 @@ public static class PlayTestIds
 
 /// <summary>
 /// Which scenarios a run plays, from a comma-separated list: exact ids ("speed", "meow:pet-cat"),
-/// a mod's whole set ("meow:*") or everything ("*").
+/// a mod's whole set ("meow:*"), a group ("baddies:mine-*", "baddies:*-spawn") or everything ("*").
 /// </summary>
 public sealed class ScenarioSelector
 {
@@ -61,17 +61,21 @@ public sealed class ScenarioSelector
     public static ScenarioSelector From(IEnumerable<string> items) =>
         new(items.Select(p => p.Trim().ToLowerInvariant()).Where(p => p.Length > 0).Distinct().ToList());
 
+    /// <summary>
+    /// True if the pattern names the id. A '*' anywhere stands for any run of characters (none too):
+    /// "baddies:*", "baddies:mine-*", "baddies:*-spawn", "*". Without one, the whole id must match.
+    /// </summary>
     public static bool Matches(string pattern, string id)
     {
+        pattern = pattern.Trim().ToLowerInvariant();
         id = id.ToLowerInvariant();
-        if (pattern == "*")
-            return true;
-        if (pattern.EndsWith(":*"))
-            return id.StartsWith(pattern[..^1], StringComparison.Ordinal);
-        return pattern == id;
+        if (!pattern.Contains('*'))
+            return pattern == id;
+        string regex = "^" + string.Join(".*", pattern.Split('*').Select(Regex.Escape)) + "$";
+        return Regex.IsMatch(id, regex, RegexOptions.CultureInvariant);
     }
 
-    /// <summary>True if any pattern names this id. A wildcard never picks a scenario that only runs when named.</summary>
+    /// <summary>True if any pattern names this id. A pattern with '*' never picks a scenario that only runs when named.</summary>
     public bool Picks(string id, bool onlyWhenNamed = false) =>
         patterns.Any(p => onlyWhenNamed ? p == id.ToLowerInvariant() : Matches(p, id));
 
@@ -119,5 +123,28 @@ public sealed class PlayTestArgs
         if (values.TryGetValue(scenario + "." + name, out string? own))
             return own;
         return values.TryGetValue(name, out string? shared) ? shared : null;
+    }
+}
+
+/// <summary>A run's overall result from how its scenarios ended.</summary>
+public static class PlayTestResult
+{
+    public const string Pass = "PASS";
+    public const string Fail = "FAIL";
+
+    /// <summary>Every scenario that ran was skipped (none failed or crashed).</summary>
+    public const string Skip = "SKIP";
+
+    /// <summary>
+    /// FAIL if anything failed or crashed, or no scenario ran at all; SKIP if every scenario was skipped
+    /// (e.g. launched-only ones from the console); otherwise PASS.
+    /// </summary>
+    public static string Of(int passed, int failed, int crashed, int skipped)
+    {
+        if (failed > 0 || crashed > 0)
+            return Fail;
+        if (passed > 0)
+            return Pass;
+        return skipped > 0 ? Skip : Fail;
     }
 }

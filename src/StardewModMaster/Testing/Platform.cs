@@ -71,4 +71,15 @@ internal static class Wait
 internal sealed record WaitUntil(Func<bool> Condition, string What, int TimeoutTicks);
 
 /// <summary>Slow-run step: wait for the screen to settle, take a screenshot, then pause so a person can follow.</summary>
-internal sealed record ShotStep(string Caption, int SettleTicks, int PauseTicks);
+internal sealed record ShotStep(string Caption, int SettleTicks, int PauseTicks)
+{
+    /// <summary>Save here (IPlayTest.Screenshot: the run's files folder) instead of the slow-run shots folder.</summary>
+    public string? Folder { get; init; }
+
+    public string? FileName { get; init; }
+
+    /// <summary>Window size for the shot (0: as it is); put back after.</summary>
+    public int Width { get; init; }
+
+    public int Height { get; init; }
+}

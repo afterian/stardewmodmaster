@@ -38,12 +38,30 @@ internal sealed class FightBot
     private int reactionLeftMs;
     private int swingCooldownMs;
     private Vector2? goal;
+    private readonly Func<IEnumerable<Point>>? dangerSource;
 
-    public FightBot(BotStyle style, int seed = 1)
+    /// <param name="danger">Where the boss's current attack will hit, from the boss mod itself (the test API's Bot).
+    /// Null: read Baddies' ZoneTiles tag.</param>
+    public FightBot(BotStyle style, int seed = 1, Func<IEnumerable<Point>>? danger = null)
     {
         this.style = style;
         random = new Random(seed);
+        dangerSource = danger;
     }
+
+    /// <summary>The style's name: Dodger, Statue or Average.</summary>
+    public string Style => style.ToString();
+
+    /// <summary>The style for a name (any case), or an ArgumentException that lists the valid names.</summary>
+    public static BotStyle ParseStyle(string name)
+    {
+        if (Enum.TryParse(name?.Trim(), ignoreCase: true, out BotStyle style) && Enum.IsDefined(style))
+            return style;
+        throw new ArgumentException($"Unknown fight bot style '{name}'. Use one of: {string.Join(", ", Enum.GetNames<BotStyle>())}.", nameof(name));
+    }
+
+    /// <summary>The danger tiles now: from the boss mod when it gave them, else from Baddies' tags.</summary>
+    public HashSet<Point> DangerNow(Monster boss) => dangerSource != null ? new HashSet<Point>(dangerSource() ?? Array.Empty<Point>()) : Danger(boss);
 
     /// <summary>Attack ids seen starting (in order).</summary>
     public List<string> AttacksSeen { get; } = new();
@@ -122,7 +140,7 @@ internal sealed class FightBot
             AttacksSeen.Add(attack);
         lastAttack = attack;
 
-        var danger = Danger(boss);
+        var danger = DangerNow(boss);
         bool inDanger = InDanger(p, danger);
         if (inDanger)
             TicksInDanger++;
