@@ -160,21 +160,36 @@ if [ -z "$SMM_LAUNCHER_RELAUNCHED" ]; then
   [ "$UPDATED_SELF" = 1 ] && SMM_LAUNCHER_RELAUNCHED=1 exec "$APP_DIR/launch.sh" "$@"
 fi
 
-GAME=$(find_game)
+# The game folder Steam is starting (the last part of %command%) is the one that counts,
+# e.g. on the SD card; only search the Steam libraries if it isn't in the command.
+GAME=""
+for a in "$@"; do
+  case "$a" in */StardewValley) [ -f "$(dirname "$a")/Stardew Valley.dll" ] && GAME=$(dirname "$a") ;; esac
+done
+[ -n "$GAME" ] || GAME=$(find_game)
+log "game folder: ${GAME:-not found}"
 update_mod "$GAME"
 
-# Start the game through SMAPI: swap the plain game binary in Steam's command
-# for StardewModdingAPI (same as SMAPI's own '"…/StardewModdingAPI" %command%').
+# Start the game through SMAPI.
+# SMAPI 4 on Linux replaces the game's own "StardewValley" launcher with its own (and keeps
+# the original as "StardewValley-original"), so Steam's command already starts SMAPI the
+# way SMAPI expects, with Steam's online services working. Then run it unchanged.
+# Only an older SMAPI layout needs StardewModdingAPI swapped in. Either way start from the
+# game folder, like the game's own launcher does.
 CMD=("$@")
 [ -n "$GAME" ] && [ -f "$GAME/StardewModdingAPI" ] && [ ! -x "$GAME/StardewModdingAPI" ] && chmod +x "$GAME/StardewModdingAPI" 2>/dev/null
-if [ -n "$GAME" ] && [ -x "$GAME/StardewModdingAPI" ]; then
+if [ -n "$GAME" ] && [ -e "$GAME/StardewValley-original" ]; then
+  log "starting through SMAPI's game launcher"
+elif [ -n "$GAME" ] && [ -x "$GAME/StardewModdingAPI" ]; then
   for i in "${!CMD[@]}"; do
     case "${CMD[$i]}" in
       */StardewValley|StardewValley) CMD[$i]="$GAME/StardewModdingAPI"; break ;;
     esac
   done
+  log "starting StardewModdingAPI directly (older SMAPI layout)"
 else
   log "SMAPI not found in the game folder; the game will start without mods"
 fi
 [ ${#CMD[@]} -gt 0 ] || { log "no game command; add %command% to the launch options"; exit 1; }
+[ -n "$GAME" ] && cd "$GAME"
 exec "${CMD[@]}"
