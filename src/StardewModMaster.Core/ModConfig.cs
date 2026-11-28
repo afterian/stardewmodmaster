@@ -13,6 +13,9 @@ public sealed class ModConfig
     /// <summary>Extra walking/running speed, 0 = off. 1 is about a coffee.</summary>
     public int SpeedBonus { get; set; } = 1;
 
+    /// <summary>An elevator in the Skull Cavern, like the Mines one: every 5 levels up to 100, then every 50.</summary>
+    public bool SkullCavernElevator { get; set; } = true;
+
     /// <summary>Every morning, pet all farm animals that nobody has petted yet (like the Auto-Petter).</summary>
     public bool AutoPetAnimals { get; set; } = true;
 

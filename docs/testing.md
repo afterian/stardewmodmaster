@@ -40,6 +40,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | morning | In a scratch room: a chicken gets petted, a worn fence repaired, a dry crop watered; with the tweaks off nothing changes |
 | morning-farm | On the real farm (launched sessions only, never saved): every animal petted, every pet bowl full, every fence whole |
 | krobus-shop | Krobus's shop sells the Auto-Petter for 200,000g, buying one works, and turning the setting off takes it out |
+| skull-elevator | (launched sessions only) Walking into the Skull Cavern opens the elevator with stops down to 1000; pressing 1000 rides there; with the setting off nothing opens |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.

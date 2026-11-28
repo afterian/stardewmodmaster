@@ -74,6 +74,9 @@ public static class SettingsCatalog
         SettingDef.Number(nameof(ModConfig.SpeedBonus), Player, "Speed bonus",
             "Extra walking and running speed. 0 turns it off; 1 is about the same as a coffee.",
             0, 5, c => c.SpeedBonus, (c, v) => c.SpeedBonus = v),
+        SettingDef.Toggle(nameof(ModConfig.SkullCavernElevator), Player, "Skull Cavern elevator",
+            "Going into the Skull Cavern opens an elevator like the Mines one: a stop every 5 levels up to 100, then every 50, down to the deepest level you've reached.",
+            c => c.SkullCavernElevator, (c, v) => c.SkullCavernElevator = v),
 
         SettingDef.Toggle(nameof(ModConfig.AutoPetAnimals), Farm, "Pet animals each morning",
             "Every morning, pets every farm animal nobody has petted yet, like an Auto-Petter in every building.",

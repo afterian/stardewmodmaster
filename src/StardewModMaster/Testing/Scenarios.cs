@@ -30,6 +30,7 @@ internal static class Scenarios
         new("morning", "Morning pass pets animals, repairs fences and waters crops; off leaves them", Morning),
         new("morning-farm", "Morning pass on the whole farm: every animal petted, every pet bowl full, every fence whole", MorningFarm, ThrowawayOnly: true),
         new("krobus-shop", "Krobus sells the Auto-Petter for 200,000g and buying one works; off takes it out", KrobusShopScenario),
+        new("skull-elevator", "Going into the Skull Cavern opens the elevator with stops to 1000+; a stop rides down; off opens nothing", SkullElevatorScenario, ThrowawayOnly: true),
         new("report", "The debug report has the pack, online status and log errors", Report),
     };
 
@@ -328,6 +329,60 @@ internal static class Scenarios
             scope.Dispose();
             c.S.Krobus.Apply(force: true);
         }
+    }
+
+    private static IEnumerable<object?> SkullElevatorScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        var scope = new ConfigScope(cfg);
+        var data = c.Player.modData;
+        string? ownDeepest = data.TryGetValue(SkullElevator.DeepestKey, out string? d) ? d : null;
+        try
+        {
+            cfg.SkullCavernElevator = true;
+            data[SkullElevator.DeepestKey] = "1000";
+            c.Step("walk into the Skull Cavern from the desert, with level 1000 reached");
+            Game1.warpFarmer("SkullCave", 7, 7, Game1.up);
+            yield return Wait.Until(() => Game1.currentLocation?.Name == "SkullCave" && !Game1.isWarping && !Game1.globalFade, "arrive at the Skull Cavern entrance");
+            Game1.enterMine(SkullElevator.Offset + 1);
+            yield return Wait.Until(() => Game1.activeClickableMenu is SkullElevatorMenu, "the elevator opens on level 1", 600);
+            var menu = (SkullElevatorMenu)Game1.activeClickableMenu;
+            c.CheckEqual("it's on Skull Cavern level 1", 1, SkullElevator.SkullLevel(Game1.currentLocation));
+            c.Check("it has a stop every 5 levels to 100", menu.Pages >= 1 && SkullElevatorStops.For(c.S.Skull.Deepest()).Contains(95));
+            c.Check("the page shown has the 1000 stop", menu.ButtonFor(1000) != null, $"page {menu.Page + 1}/{menu.Pages}");
+            c.Check("there's no 1050 stop", menu.ButtonFor(1050) == null);
+            yield return c.Show("Skull Cavern elevator");
+
+            c.Step("press 1000");
+            var button = menu.ButtonFor(1000);
+            c.Require("the 1000 button is there", button != null);
+            menu.receiveLeftClick(button!.bounds.Center.X, button.bounds.Center.Y);
+            yield return Wait.Until(() => SkullElevator.SkullLevel(Game1.currentLocation) == 1000 && !Game1.isWarping, "arrive on Skull Cavern level 1000", 600);
+            c.CheckEqual("the elevator rode down to level 1000", 1000, SkullElevator.SkullLevel(Game1.currentLocation));
+            yield return c.Show("Skull Cavern level 1000");
+
+            c.Step("setting off: walk in again");
+            cfg.SkullCavernElevator = false;
+            Game1.warpFarmer("SkullCave", 7, 7, Game1.up);
+            yield return Wait.Until(() => Game1.currentLocation?.Name == "SkullCave" && !Game1.isWarping && !Game1.globalFade, "back at the Skull Cavern entrance");
+            Game1.enterMine(SkullElevator.Offset + 1);
+            yield return Wait.Until(() => SkullElevator.SkullLevel(Game1.currentLocation) == 1 && Context.IsPlayerFree, "on level 1", 600);
+            yield return Wait.Ticks(30);
+            c.Check("off opens no elevator", Game1.activeClickableMenu is not SkullElevatorMenu);
+        }
+        finally
+        {
+            if (Game1.activeClickableMenu is SkullElevatorMenu)
+                c.CloseMenu();
+            if (ownDeepest == null)
+                data.Remove(SkullElevator.DeepestKey);
+            else
+                data[SkullElevator.DeepestKey] = ownDeepest;
+            scope.Dispose();
+        }
+        c.Step("back to the scratch room");
+        Game1.warpFarmer(TestContext.LocationName, (int)c.ScratchOrigin.X, (int)c.ScratchOrigin.Y + 2, false);
+        yield return Wait.Until(() => Game1.currentLocation == c.Scratch && !Game1.isWarping && !Game1.globalFade, "back in the scratch room");
     }
 
     private static IEnumerable<object?> Report(TestContext c)
