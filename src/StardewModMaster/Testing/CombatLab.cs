@@ -151,8 +151,13 @@ internal sealed class CombatLab
     public static Action<Monster, int, int>? Observer { get; set; }
 
     /// <summary>Scales a hit by the dial. 0% can't be done by scaling (the game makes every hit at least 1), so it skips the hit.</summary>
+    /// <summary>Test runs: a hit that would knock the local player out finds them at full health instead (no fainting).</summary>
+    public static bool KeepAlive { get; set; }
+
     private static bool BeforeTakeDamage(Farmer __instance, ref int damage, Monster damager, out (int Health, int Raw, bool Record) __state)
     {
+        if (KeepAlive && __instance.IsLocalPlayer && __instance.health <= damage + 10)
+            __instance.health = __instance.maxHealth;
         __state = (__instance.health, damage, false);
         var lab = instance;
         if (lab == null || !lab.Active || damager == null || !__instance.IsLocalPlayer)
@@ -185,6 +190,8 @@ internal sealed class CombatLab
     private static void AfterTakeDamage(Farmer __instance, Monster damager, (int Health, int Raw, bool Record) __state)
     {
         int taken = Math.Max(0, __state.Health - __instance.health);
+        if (KeepAlive && __instance.IsLocalPlayer && __instance.health <= 0)
+            __instance.health = 1;
         if (damager != null && __instance.IsLocalPlayer)
         {
             try
@@ -347,6 +354,9 @@ internal sealed class CombatLab
     {
         try
         {
+            // The difficulty in play (a session can change it; config.json only has the saved one).
+            if (helper.ModRegistry.IsLoaded(BaddiesId) && helper.ModRegistry.GetApi<IStardewBaddiesApi>(BaddiesId)?.GetDifficulty() is { Length: > 0 } live)
+                return live;
             string? dir = BaddiesFolder();
             string path = dir == null ? "" : Path.Combine(dir, "config.json");
             if (!File.Exists(path))

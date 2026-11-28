@@ -59,24 +59,33 @@ internal static class BossTrials
             cfg.FightReports = cfg.ShowMonsterHealth = true;
             c.Check("Baddies plays at Normal for the trials", api.SetDifficulty("Normal"));
 
-            var ids = api.GetBossIds().Where(id => filter.Length == 0 || filter.Contains(id, StringComparer.OrdinalIgnoreCase))
-                .OrderBy(id => id.Equals("Mudmaw", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(id => id).ToList();
-            c.Require("there are bosses to try", ids.Count > 0, $"bosses: {string.Join(", ", api.GetBossIds())}; filter: {string.Join(",", filter)}");
-            foreach (string id in ids)
+            CombatLab.KeepAlive = true;
+            var sheets = new List<BossSheet>();
+            foreach (string id in api.GetBossIds().Where(id => filter.Length == 0 || filter.Contains(id, StringComparer.OrdinalIgnoreCase)))
             {
-                var sheet = BossSheet.Parse(api.GetBossJson(id) ?? "");
-                if (!c.Check($"{id}: its data reads", sheet != null))
-                    continue;
-                var arena = new BossArena(c, api, sheet!, summary);
+                var parsed = BossSheet.Parse(api.GetBossJson(id) ?? "");
+                if (c.Check($"{id}: its data reads", parsed != null))
+                    sheets.Add(parsed!);
+            }
+            // World bosses first, then the mine floors from the top down to floor 120.
+            sheets = sheets.OrderBy(s => s.MineLevel > 0 ? 1 : 0).ThenBy(s => s.MineLevel).ThenBy(s => s.Id).ToList();
+            c.Require("there are bosses to try", sheets.Count > 0, $"bosses: {string.Join(", ", api.GetBossIds())}; filter: {string.Join(",", filter)}");
+            foreach (var sheet in sheets)
+            {
+                var arena = new BossArena(c, api, sheet, summary);
                 foreach (object? step in arena.RunAll())
                     yield return step;
             }
+            BossArena.FreePlayer();
+            foreach (object? step in c.GoHome())
+                yield return step;
         }
         finally
         {
             api.SetDifficulty(difficulty);
             cfg.CopyFrom(saved);
             CombatLab.Observer = null;
+            CombatLab.KeepAlive = false;
             WriteSummary(c, summary);
         }
     }
@@ -172,8 +181,19 @@ internal sealed class BossArena
                 yield return c.Show($"{b.ShortName}: {t.Title}", pauseTicks: 20);
             }
         }
-        foreach (object? s in c.GoHome())
-            yield return s;
+        FreePlayer();
+    }
+
+    /// <summary>Clears what a fight leaves on the player (frozen, grabbed, dizzy, slowed) so warps go through.</summary>
+    public static void FreePlayer()
+    {
+        var p = Game1.player;
+        p.freezePause = 0;
+        p.CanMove = true;
+        p.Halt();
+        p.buffs.Remove(BossTrials.MuddyBuff);
+        p.buffs.Remove(BossTrials.DizzyBuff);
+        p.health = p.maxHealth;
     }
 
     /// <summary>Runs a trial; an exception or a failed Require ends that trial only (recorded), not the boss's run.</summary>
@@ -257,16 +277,23 @@ internal sealed class BossArena
     {
         tick++;
         Game1.gameTimeInterval = 0;
-        if (P.health < P.maxHealth / 2)
+        if (P.health < P.maxHealth * 3 / 4)
             P.health = P.maxHealth;
         P.Stamina = P.MaxStamina;
-        if (boss != null)
-            foreach (string e in api.TakeEvents(boss))
-            {
-                events.Add((tick, e));
-                c.Log($"  {e}");
-            }
+        Drain();
         return Wait.Ticks(1);
+    }
+
+    /// <summary>Collects Baddies' events so far (they arrive during the game's update, after the last tick's look).</summary>
+    private void Drain()
+    {
+        if (boss == null)
+            return;
+        foreach (string e in api.TakeEvents(boss))
+        {
+            events.Add((tick, e));
+            c.Log($"  {e}");
+        }
     }
 
     /// <summary>Waits until the condition holds (sets <see cref="waited"/>), at most <paramref name="maxTicks"/>.</summary>
@@ -290,9 +317,13 @@ internal sealed class BossArena
         }
     }
 
-    private int Mark => events.Count;
+    private int Mark { get { Drain(); return events.Count; } }
 
-    private IEnumerable<string> Since(int mark) => events.Skip(mark).Select(e => e.Text);
+    private IEnumerable<string> Since(int mark)
+    {
+        Drain();
+        return events.Skip(mark).Select(e => e.Text).ToList();
+    }
 
     private bool SeenSince(int mark, string prefix) => Since(mark).Any(e => e.StartsWith(prefix, StringComparison.Ordinal));
 
@@ -437,8 +468,21 @@ internal sealed class BossArena
     /// <summary>Hits the boss as a weapon swing does (the game's damageMonster), without crits. Returns the health it lost.</summary>
     private int HitBoss(int damage)
     {
+        // The game ignores a swing with a wall between player and monster, so swing from on top of it.
+        Vector2 at = P.Position;
+        int facing = P.FacingDirection;
+        P.Position = boss.Position;
+        boss.setInvincibleCountdown(0);
         int before = boss.Health;
-        loc.damageMonster(boss.GetBoundingBox(), damage, damage, false, 0f, 0, 0f, 1f, false, P);
+        try
+        {
+            loc.damageMonster(boss.GetBoundingBox(), damage, damage, false, 0f, 0, 0f, 1f, false, P);
+        }
+        finally
+        {
+            P.Position = at;
+            P.FacingDirection = facing;
+        }
         return before - boss.Health;
     }
 
@@ -551,7 +595,7 @@ internal sealed class BossArena
         {
             // A mine boss can wake the moment you arrive; a fresh one away from the player plays this trial instead.
             c.Log($"{b.Id} was already {State}; waking a fresh one instead", LogLevel.Info);
-            var spot = Beside(-(int)b.WakeRangeTiles - 8);
+            var spot = CopySpot();
             copy = api.SpawnBoss(b.Id, loc, spot.X, spot.Y);
             Require("a fresh one spawns asleep", copy != null && api.GetState(copy) == "Asleep");
             boss = copy!;
@@ -616,6 +660,34 @@ internal sealed class BossArena
         }
     }
 
+    /// <summary>Open ground for a second, sleeping copy: far from the boss (it mustn't wake), with room to walk up to it.</summary>
+    private Point CopySpot()
+    {
+        Point from = BossTile, best = Beside(-(int)b.WakeRangeTiles - 8);
+        double bestScore = double.MinValue;
+        double need = b.WakeRangeTiles + 6;
+        for (int dy = -30; dy <= 30; dy++)
+            for (int dx = -30; dx <= 30; dx++)
+            {
+                var t = new Point(from.X + dx, from.Y + dy);
+                if (!Walkable(t))
+                    continue;
+                int open = 0;
+                for (int oy = -1; oy <= 1; oy++)
+                    for (int ox = -2; ox <= 2; ox++)
+                        if (Walkable(new Point(t.X + ox, t.Y + oy)))
+                            open++;
+                double d = Dist(t, from);
+                double score = Math.Min(d, need) * 10 + open - (d > need ? (d - need) : 0);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = t;
+                }
+            }
+        return best;
+    }
+
     private IEnumerable<object?> Gating(int phase)
     {
         foreach (object? s in Reset(phase))
@@ -678,7 +750,7 @@ internal sealed class BossArena
         {
             var a = chain[i];
             int mark = Mark;
-            foreach (object? s in Until(() => api.GetAttack(boss) == a.Id, i == 0 ? 240 : 10))
+            foreach (object? s in Until(() => api.GetAttack(boss) == a.Id, i == 0 ? 240 : Ms(chain[i - 1].RecoveryMs * 1.5 + b.GapMs) + 60, Vulnerable))
                 yield return s;
             if (i == 0)
             {
