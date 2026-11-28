@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
+using StardewModMaster.Core;
 using StardewValley;
 using StardewValley.Menus;
 using SObject = StardewValley.Object;
@@ -40,7 +42,37 @@ internal sealed class TestContext
         Origin = ScratchOrigin = origin;
         Throwaway = throwaway;
         this.results = results;
-        Input = new SyntheticInput(helper, services.InputHandlers, this);
+        Input = new SyntheticInput(helper, services.InputHandlers.Concat(services.Registry.InputHandlers), this);
+    }
+
+    /// <summary>The run's arguments (SMM_SELFTEST_ARGS or the test API's Run), read with <see cref="Arg"/>.</summary>
+    public PlayTestArgs Args { get; init; } = PlayTestArgs.None;
+
+    /// <summary>Where <see cref="Attach"/> copies files (beside the report).</summary>
+    public string FilesDir { get; init; } = "";
+
+    /// <summary>Numbers scenarios recorded with <see cref="Metric"/>.</summary>
+    public List<MetricResult> Metrics { get; } = new();
+
+    /// <summary>Files scenarios kept with <see cref="Attach"/>, relative to the report's folder.</summary>
+    public List<(string Scenario, string Path)> Files { get; } = new();
+
+    /// <summary>Hears each start, step, check and end as it happens (the test API's onEvent). Never throws into the run.</summary>
+    public Action<string>? Events { get; set; }
+
+    public void Emit(string line)
+    {
+        if (Events == null)
+            return;
+        try
+        {
+            Events(line);
+        }
+        catch (Exception e)
+        {
+            monitor.Log($"[self-test] a play-test listener threw ({e.GetBaseException().Message}); it hears nothing more this run.", LogLevel.Warn);
+            Events = null;
+        }
     }
 
     public IModHelper Helper { get; }
@@ -91,6 +123,7 @@ internal sealed class TestContext
     {
         LastStep = what;
         Log($"step {++stepNumber}: {what}", LogLevel.Debug);
+        Emit($"STEP {Scenario}: {what}");
     }
 
     public void Log(string line, LogLevel level = LogLevel.Trace)
@@ -119,6 +152,7 @@ internal sealed class TestContext
             detail = (detail.Length > 0 ? detail + "; " : "") + $"during '{LastStep}'; {State()}";
         results.Add(new CheckResult(Scenario, name, passed, detail));
         Log($"{(passed ? "PASS" : "FAIL")} {name}{(detail.Length > 0 ? " (" + detail + ")" : "")}", passed ? LogLevel.Trace : LogLevel.Warn);
+        Emit(passed ? $"PASS {Scenario}: {name}" : $"FAIL {Scenario}: {name} - {detail}");
         return passed;
     }
 
@@ -137,6 +171,41 @@ internal sealed class TestContext
 
     /// <summary>Stops the scenario as skipped (it can't apply in this session).</summary>
     public void Skip(string why) => throw new ScenarioSkip(why);
+
+    /// <summary>A run argument for the scenario now running, or null.</summary>
+    public string? Arg(string name) => Args.Get(Scenario, name);
+
+    /// <summary>A number to keep with the result and compare between runs.</summary>
+    public void Metric(string name, double value, string unit = "")
+    {
+        Metrics.Add(new MetricResult(Scenario, name, value, unit ?? ""));
+        Log($"metric {name} = {value:0.###}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)}");
+        Emit($"METRIC {Scenario}: {name} = {value:0.###}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)}");
+    }
+
+    /// <summary>Copies a file into the run's files folder (files/&lt;scenario&gt;/) so it's kept with the result.</summary>
+    public void Attach(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                Log($"attach: no file at {path}", LogLevel.Warn);
+                return;
+            }
+            string folder = Scenario.Replace(':', '_');
+            string dir = Path.Combine(FilesDir.Length > 0 ? FilesDir : Path.GetTempPath(), folder);
+            Directory.CreateDirectory(dir);
+            string name = Path.GetFileName(path);
+            File.Copy(path, Path.Combine(dir, name), overwrite: true);
+            Files.Add((Scenario, "files/" + folder + "/" + name));
+            Log($"attached {name}");
+        }
+        catch (Exception e)
+        {
+            Log($"attach {path} failed: {e.Message}", LogLevel.Warn);
+        }
+    }
 
     // ---- Area and player ----
 

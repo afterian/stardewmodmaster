@@ -10,6 +10,7 @@
 #   deploy\selftest.bat -Only pack,speed            only these scenarios
 #   deploy\selftest.bat -Save "Farm_123456789"      this save instead of the latest
 #   deploy\selftest.bat -Slow           slow, with a screenshot at each shown step
+#   deploy\selftest.bat -Pack -Only meow:* -TestArgs "cats=3"   another mod's own play-tests (test API), with arguments
 #   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build of Mod Master and of
 #                                       the pack mods that list play-tests in deploy\mods.json (off: -Watcher off)
 #
@@ -24,7 +25,8 @@ param(
   [string]$GamePath = "",
   [int]$TimeoutMinutes = 6,
   [string]$Save = "",            # save folder name; default: the most recently played save
-  [string]$Only = "",            # comma-separated scenario IDs; default: all
+  [string]$Only = "",            # comma-separated scenario IDs (meow:* = all of one mod's); default: all
+  [string]$TestArgs = "",        # run arguments, "name=value;scenario.name=value" (IPlayTest.Arg)
   [switch]$Slow,                 # pause and take a screenshot at each shown step (selftest\shots)
   [switch]$Online,               # check Steam's online services even though Steam doesn't start the game here
   [switch]$Pack,                 # add the rest of the pack (downloaded from the test-latest release)
@@ -120,6 +122,7 @@ $env:SMM_SELFTEST_REPORT = $report
 $env:SMM_SELFTEST_EXPECT = ($expect -join ",")
 $env:SMM_SELFTEST_SAVE = $Save
 $env:SMM_SELFTEST_ONLY = $Only
+$env:SMM_SELFTEST_ARGS = $TestArgs
 $shots = Join-Path $work "shots"
 if (Test-Path $shots) { Remove-Item $shots -Recurse -Force }   # only this run's screenshots get uploaded
 $env:SMM_SELFTEST_SHOTS = $shots
@@ -135,7 +138,7 @@ if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
   Get-Process -Name "Stardew Valley" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
-Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW, Env:SMM_SELFTEST_ONLINE -ErrorAction SilentlyContinue
+Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_ARGS, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW, Env:SMM_SELFTEST_ONLINE -ErrorAction SilentlyContinue
 
 $smapiLog = Join-Path $env:APPDATA "StardewValley\ErrorLogs\SMAPI-latest.txt"
 if (Test-Path $smapiLog) { Copy-Item $smapiLog (Join-Path $work "SMAPI-latest.txt") -Force }

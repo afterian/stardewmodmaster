@@ -27,6 +27,7 @@ public sealed class ModEntry : Mod
     private PackInfo pack = null!;
     private Diagnostics diagnostics = null!;
     private TestRunner tester = null!;
+    private readonly ScenarioRegistry playTests = new();
     private CombatLab combat = null!;
     private IGenericModConfigMenuApi? gmcm;
 
@@ -78,9 +79,16 @@ public sealed class ModEntry : Mod
             Diagnostics = diagnostics,
             Combat = combat,
             OpenMenu = OpenMenu,
+            Registry = playTests,
         });
         tester.Register();
     }
+
+    /// <summary>
+    /// The test API (Api/IModMasterTestApi.cs) other mods use to add and run their own play-tests. Each mod gets its
+    /// own copy, so its scenarios are filed under its name.
+    /// </summary>
+    public override object? GetApi(IModInfo mod) => new ModMasterTestApi(mod.Manifest, playTests, tester, Monitor);
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
     {

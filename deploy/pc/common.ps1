@@ -51,6 +51,8 @@ function Publish-SelfTestResults([string]$Repo, [string]$Sha, [string]$Name, [st
     if ($fight) { Copy-Item $fight.FullName $out }
     $shots = Join-Path $Work "shots"
     if (Test-Path $shots) { Copy-Item $shots (Join-Path $out "shots") -Recurse }
+    $files = Join-Path $Work "files"   # what scenarios kept with IPlayTest.Attach
+    if (Test-Path $files) { Copy-Item $files (Join-Path $out "files") -Recurse }
     $zip = Join-Path $Work "results.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
     Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip -Force

@@ -60,6 +60,11 @@ internal static class Scenarios
             c.Check($"scenario '{id}' exists", here.Contains(id));
         foreach (string id in here)
             c.Check($"scenario '{id}' is on the coverage list", PlayTestCoverage.ScenarioIds.Contains(id));
+
+        // Other mods' coverage (the test API's AddCoverage): every scenario they name must exist.
+        foreach (var (mod, feature, _, ids) in c.S.Registry.Coverage)
+            foreach (string id in ids)
+                c.Check($"{mod} feature '{feature}': scenario '{id}' exists", c.S.Registry.Find(id) != null);
         yield break;
     }
 
