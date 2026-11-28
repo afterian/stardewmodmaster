@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using StardewModMaster.Core;
 using StardewValley;
 using StardewValley.BellsAndWhistles;
@@ -13,7 +14,9 @@ namespace StardewModMaster.UI;
 /// <summary>
 /// Mod Master's own settings menu (works without any other mod). Built from <see cref="SettingsCatalog"/>,
 /// so every setting shows up here by itself. Changes are saved as soon as they're made.
-/// Works with the mouse, touchscreen, and the controller cursor on the Steam Deck.
+/// Works with the mouse, touchscreen and a controller: up/down (D-pad or stick) moves between settings and
+/// scrolls, left/right changes a value or turns a toggle off/on, A uses the selected line, the shoulder
+/// buttons scroll a page, B closes. A clicks where the cursor is, which is kept on the selected line.
 /// </summary>
 internal sealed class SettingsMenu : IClickableMenu
 {
@@ -45,6 +48,9 @@ internal sealed class SettingsMenu : IClickableMenu
     private ClickableTextureComponent upArrow = null!, downArrow = null!;
     private Rectangle resetButton;
     private string? hoverText;
+    /// <summary>Controller selection: an index into <see cref="Lines"/>.</summary>
+    private int focus;
+    private bool focusShown;
 
     public SettingsMenu(ModConfig config, Action changed, List<string> packLines, bool hasGmcm,
         IReadOnlyList<(string Label, string Tooltip, Action Run)>? debugActions = null,
@@ -58,6 +64,8 @@ internal sealed class SettingsMenu : IClickableMenu
         this.combatActions = combatActions ?? Array.Empty<(string, string, Action)>();
         BuildRows();
         Layout();
+        if (Game1.options.SnappyMenus)
+            snapToDefaultClickableComponent();
     }
 
     private void BuildRows()
@@ -148,9 +156,7 @@ internal sealed class SettingsMenu : IClickableMenu
         if (CanScroll && downArrow.containsPoint(x, y)) { Scroll(1); return; }
         if (resetButton.Contains(x, y))
         {
-            config.CopyFrom(new ModConfig());
-            Game1.playSound("shwip");
-            changed();
+            ResetAll();
             return;
         }
 
@@ -168,11 +174,7 @@ internal sealed class SettingsMenu : IClickableMenu
             var s = row.Setting;
             if (s.Kind == SettingKind.Toggle && row.Bounds.Contains(x, y))
             {
-                s.SetToggle(config, !s.GetToggle(config));
-                Game1.playSound("drumkit6");
-                changed();
-                if (s.Id == nameof(ModConfig.DebugTools))
-                    Rebuild();
+                SetToggle(s, !s.GetToggle(config));
                 return;
             }
             if (s.Kind == SettingKind.Number)
@@ -222,6 +224,151 @@ internal sealed class SettingsMenu : IClickableMenu
         downArrow.tryHover(x, y);
     }
 
+    // ---- Controller ----
+
+    /// <summary>The lines a controller can select: setting rows it can change and button rows by index, then -1 for "Reset to defaults".</summary>
+    private List<int> Lines
+    {
+        get
+        {
+            var list = new List<int>();
+            for (int i = 0; i < rows.Count; i++)
+                if (rows[i].Setting is { Kind: not SettingKind.Keybind } || rows[i].Act != null)   // the key can't be changed here
+                    list.Add(i);
+            list.Add(-1);
+            return list;
+        }
+    }
+
+    /// <summary>The row index of the selected line (-1 = Reset to defaults).</summary>
+    internal int FocusedRow => Lines[Math.Clamp(focus, 0, Lines.Count - 1)];
+
+    /// <summary>The setting on the selected line, if any.</summary>
+    internal string? FocusedSetting => FocusedRow >= 0 ? rows[FocusedRow].Setting?.Id : null;
+
+    public override void snapToDefaultClickableComponent() => Focus(0);
+
+    /// <summary>Where the controller cursor sits (where the game clicks on A), for the play-tester.</summary>
+    internal Point CursorPoint => currentlySnappedComponent == null ? Point.Zero
+        : new Point(currentlySnappedComponent.bounds.Right - currentlySnappedComponent.bounds.Width / 4,
+            currentlySnappedComponent.bounds.Bottom - currentlySnappedComponent.bounds.Height / 4);
+
+    /// <summary>Selects a line, scrolls it into view and puts the cursor on it.</summary>
+    private void Focus(int index)
+    {
+        var lines = Lines;
+        focus = Math.Clamp(index, 0, lines.Count - 1);
+        focusShown = true;
+        int row = lines[focus];
+        if (row >= 0 && !IsVisible(row))
+        {
+            scroll = Math.Clamp(row < scroll ? row : row - visible + 1, 0, Math.Max(0, rows.Count - visible));
+            Layout();
+        }
+        if (row < 0 && scroll < rows.Count - visible)
+        {
+            // Reset sits below the list; show the end of the list with it.
+            scroll = Math.Max(0, rows.Count - visible);
+            Layout();
+        }
+        Rectangle target = row < 0 ? resetButton : CursorTarget(rows[row]);
+        currentlySnappedComponent = new ClickableComponent(target, "focus");
+        allClickableComponents = new List<ClickableComponent> { currentlySnappedComponent };
+        snapCursorToCurrentSnappedComponent();
+    }
+
+    private static Rectangle CursorTarget(Row row) => row.Setting?.Kind switch
+    {
+        SettingKind.Toggle => new Rectangle(row.Bounds.X + 24, row.Bounds.Y + 18, 36, 36),   // the checkbox
+        SettingKind.Number => new Rectangle(row.Left!.bounds.Right, row.Bounds.Y + 10, row.Right!.bounds.Left - row.Left.bounds.Right, 44),
+        _ => new Rectangle(row.Bounds.X + 24, row.Bounds.Y + 4, Math.Min(300, row.Bounds.Width - 24), RowHeight - 8),
+    };
+
+    /// <summary>D-pad and left stick (the game sends these here in controller-style menus).</summary>
+    public override void applyMovementKey(int direction)
+    {
+        switch (direction)
+        {
+            case 0: Move(-1); break;
+            case 2: Move(1); break;
+            case 1: ChangeFocused(1); break;
+            case 3: ChangeFocused(-1); break;
+        }
+    }
+
+    private void Move(int by)
+    {
+        int before = focus;
+        Focus(focus + by);
+        if (focus != before)
+            Game1.playSound("shiny4");
+    }
+
+    /// <summary>Left/right on the selected line: a number goes down/up, a toggle goes off/on.</summary>
+    internal void ChangeFocused(int delta)
+    {
+        int row = FocusedRow;
+        if (row < 0 || rows[row].Setting is not { } s)
+            return;
+        if (s.Kind == SettingKind.Number)
+        {
+            int before = s.GetNumber(config);
+            s.SetNumber(config, before + delta);
+            Game1.playSound(s.GetNumber(config) != before ? "smallSelect" : "cancel");
+            if (s.GetNumber(config) != before)
+                changed();
+        }
+        else if (s.Kind == SettingKind.Toggle && s.GetToggle(config) != delta > 0)
+        {
+            SetToggle(s, delta > 0);
+        }
+    }
+
+    /// <summary>A on the selected line: flips a toggle, runs a button.</summary>
+    internal void UseFocused()
+    {
+        int row = FocusedRow;
+        if (row < 0)
+        {
+            ResetAll();
+            return;
+        }
+        var r = rows[row];
+        if (r.Act != null)
+        {
+            Game1.playSound("bigSelect");
+            r.Act();
+        }
+        else if (r.Setting is { Kind: SettingKind.Toggle } s)
+            SetToggle(s, !s.GetToggle(config));
+        else if (r.Setting is { Kind: SettingKind.Number })
+            ChangeFocused(1);
+    }
+
+    public override void receiveGamePadButton(Buttons b)
+    {
+        switch (b)
+        {
+            // A: the game clicks where the cursor is, and the cursor sits on the selected line.
+            case Buttons.B:
+                if (Game1.activeClickableMenu == this && readyToClose())
+                    exitThisMenu();
+                break;
+            case Buttons.LeftShoulder:
+            case Buttons.LeftTrigger:
+                Move(-Math.Max(1, visible - 1));
+                break;
+            case Buttons.RightShoulder:
+            case Buttons.RightTrigger:
+                Move(Math.Max(1, visible - 1));
+                break;
+            case Buttons.DPadUp when !Game1.options.SnappyMenus: Move(-1); break;
+            case Buttons.DPadDown when !Game1.options.SnappyMenus: Move(1); break;
+            case Buttons.DPadLeft when !Game1.options.SnappyMenus: ChangeFocused(-1); break;
+            case Buttons.DPadRight when !Game1.options.SnappyMenus: ChangeFocused(1); break;
+        }
+    }
+
     public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
     {
         base.gameWindowSizeChanged(oldBounds, newBounds);
@@ -233,6 +380,13 @@ internal sealed class SettingsMenu : IClickableMenu
         b.Draw(Game1.fadeToBlackRect, new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height), Color.Black * 0.5f);
         drawTextureBox(b, xPositionOnScreen, yPositionOnScreen, width, height, Color.White);
         SpriteText.drawStringHorizontallyCenteredAt(b, "Mod Master", xPositionOnScreen + width / 2, yPositionOnScreen + 32);
+
+        if (focusShown && Game1.options.gamepadControls)
+        {
+            Rectangle hl = FocusedRow >= 0 ? rows[FocusedRow].Bounds : resetButton;
+            if (FocusedRow < 0 || IsVisible(FocusedRow))
+                b.Draw(Game1.staminaRect, hl, Color.Wheat * 0.45f);
+        }
 
         for (int i = 0; i < rows.Count; i++)
         {
@@ -303,10 +457,34 @@ internal sealed class SettingsMenu : IClickableMenu
         drawMouse(b);
     }
 
+    private void SetToggle(SettingDef s, bool value)
+    {
+        s.SetToggle(config, value);
+        Game1.playSound("drumkit6");
+        changed();
+        if (s.Id == nameof(ModConfig.DebugTools))
+            Rebuild();
+    }
+
+    private void ResetAll()
+    {
+        config.CopyFrom(new ModConfig());
+        Game1.playSound("shwip");
+        changed();
+        Rebuild();   // the Debug buttons follow the Debug tools toggle
+    }
+
     private void Rebuild()
     {
+        string? focusedSetting = focusShown ? FocusedSetting : null;
         BuildRows();
         Layout();
+        if (focusShown)
+        {
+            int row = focusedSetting == null ? -1 : rows.FindIndex(r => r.Setting?.Id == focusedSetting);
+            int at = Lines.IndexOf(row);
+            Focus(at >= 0 ? at : Math.Min(focus, Lines.Count - 1));
+        }
     }
 
     // ---- For the play-tester ----
