@@ -154,8 +154,9 @@ internal static class Scenarios
             c.Check("the Debug buttons are shown", menu.ButtonOf(ModEntry.ButtonReport) != Rectangle.Empty);
 
             c.Step("controller: D-pad down to Speed bonus, right/left change it");
+            string firstChangeable = SettingsCatalog.All.First(s => s.Kind != SettingKind.Keybind).Id;
             menu.snapToDefaultClickableComponent();
-            c.CheckEqual("the first setting is selected", SettingsCatalog.All[0].Id, menu.FocusedSetting);
+            c.CheckEqual("the first setting is selected", firstChangeable, menu.FocusedSetting);
             bool MoveTo(string id)
             {
                 for (int i = 0; i < 100 && menu!.FocusedSetting != id; i++)
@@ -186,9 +187,9 @@ internal static class Scenarios
             c.Check("the cursor is on Reset to defaults", menu.ResetButton.Contains(menu.CursorPoint));
             menu.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.LeftShoulder);
             c.Check("the left shoulder button scrolls up a page", menu.FocusedRow >= 0);
-            for (int i = 0; i < 100 && menu.FocusedSetting != SettingsCatalog.All[0].Id; i++)
+            for (int i = 0; i < 100 && menu.FocusedSetting != firstChangeable; i++)
                 menu.applyMovementKey(0);
-            c.CheckEqual("D-pad up scrolls back to the top", SettingsCatalog.All[0].Id, menu.FocusedSetting);
+            c.CheckEqual("D-pad up scrolls back to the top", firstChangeable, menu.FocusedSetting);
             yield return c.Show("settings menu with the controller");
 
             c.Step("reset to defaults");

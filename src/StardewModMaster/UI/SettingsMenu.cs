@@ -212,14 +212,14 @@ internal sealed class SettingsMenu : IClickableMenu
 
     // ---- Controller ----
 
-    /// <summary>The lines a controller can select: setting and button rows by index, then -1 for "Reset to defaults".</summary>
+    /// <summary>The lines a controller can select: setting rows it can change and button rows by index, then -1 for "Reset to defaults".</summary>
     private List<int> Lines
     {
         get
         {
             var list = new List<int>();
             for (int i = 0; i < rows.Count; i++)
-                if (rows[i].Setting != null || rows[i].Act != null)
+                if (rows[i].Setting is { Kind: not SettingKind.Keybind } || rows[i].Act != null)   // the key can't be changed here
                     list.Add(i);
             list.Add(-1);
             return list;
