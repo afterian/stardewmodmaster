@@ -90,10 +90,21 @@ smapi_installed() {
   [ -f "$GAME/StardewModdingAPI" ] && [ ! -x "$GAME/StardewModdingAPI" ] && chmod +x "$GAME/StardewModdingAPI" 2>/dev/null
   [ -x "$GAME/StardewModdingAPI" ] || [ -f "$GAME/StardewModdingAPI.dll" ]
 }
-if smapi_installed; then
+# SMAPI's own game launcher must be in place as "StardewValley" (Steam starts that file).
+# Steam's "Verify integrity" puts the game's original back, so the game starts without mods.
+smapi_launcher_ok() {
+  [ ! -e "$GAME/StardewValley" ] || grep -q "StardewModdingAPI" "$GAME/StardewValley" 2>/dev/null
+}
+if smapi_installed && smapi_launcher_ok; then
   say "SMAPI is already installed; keeping it"
 else
-  say "Installing SMAPI"
+  if smapi_installed; then
+    say "Repairing SMAPI (Steam's Verify integrity put the game's own launcher back)"
+    # The fresh StardewValley is the game's real one; let SMAPI's installer back it up again.
+    rm -f "$GAME/StardewValley-original"
+  else
+    say "Installing SMAPI"
+  fi
   # SMAPI is public on GitHub; the token is never sent there.
   # Since SMAPI 4.5 the release has two installer zips: "SMAPI-<v>-installer.zip" and
   # "SMAPI-<v>-installer-double-zipped.zip" (a zip inside a zip). Prefer the plain one.
@@ -135,7 +146,7 @@ PY
   # --install/--game-path/--no-prompt skip SMAPI's questions; stdin from /dev/null answers anything left.
   ( cd "$(dirname "$INSTALLER")" && bash "./install on Linux.sh" --install --game-path "$GAME" --no-prompt < /dev/null ) || true
   rm -rf "$TMP"
-  smapi_installed || fail "SMAPI didn't install. Install it by hand (guide: 'If the automatic SMAPI install fails'), then run this installer again; it will skip SMAPI."
+  smapi_installed && smapi_launcher_ok || fail "SMAPI didn't install. Install it by hand (guide: 'If the automatic SMAPI install fails'), then run this installer again; it will skip SMAPI."
   echo "SMAPI is ready."
 fi
 

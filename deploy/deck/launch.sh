@@ -199,4 +199,5 @@ if [ -n "$GAME" ]; then
   # Make sure they're found even when the game is on the SD card or Steam's runtime changed the path.
   export LD_LIBRARY_PATH="$GAME${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
+log "command: ${CMD[*]}"
 exec "${CMD[@]}"
