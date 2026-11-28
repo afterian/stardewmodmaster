@@ -5,6 +5,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI.Utilities;
 using StardewModMaster.Core;
+using StardewModMaster.Tweaks;
 using StardewModMaster.UI;
 using StardewValley;
 using StardewValley.Buildings;
@@ -28,6 +29,7 @@ internal static class Scenarios
         new("speed", "The speed buff follows the setting: on, changed, off", Speed),
         new("morning", "Morning pass pets animals, repairs fences and waters crops; off leaves them", Morning),
         new("morning-farm", "Morning pass on the whole farm: every animal petted, every pet bowl full, every fence whole", MorningFarm, ThrowawayOnly: true),
+        new("krobus-shop", "Krobus sells the Auto-Petter for 200,000g and buying one works; off takes it out", KrobusShopScenario),
         new("report", "The debug report has the pack, online status and log errors", Report),
     };
 
@@ -266,6 +268,66 @@ internal static class Scenarios
         c.Log($"farm: {animals.Count} animals, {farm.buildings.OfType<PetBowl>().Count()} bowls, {farm.objects.Values.OfType<Fence>().Count()} fences; {result}");
         c.Check("the farm had something to check", animals.Count + farm.buildings.OfType<PetBowl>().Count() + farm.objects.Values.OfType<Fence>().Count() > 0,
             "no animals, pet bowls or fences on this save");
+    }
+
+    private static IEnumerable<object?> KrobusShopScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        var scope = new ConfigScope(cfg);
+        int money = c.Player.Money;
+        try
+        {
+            c.Step("Auto-Petter at Krobus on");
+            cfg.AutoPetterAtKrobus = true;
+            c.S.Krobus.Apply(force: true);
+            var stock = StardewValley.Internal.ShopBuilder.GetShopStock(KrobusShop.ShopId);
+            var entry = stock.FirstOrDefault(p => p.Key.QualifiedItemId == KrobusShop.AutoPetterId);
+            c.Require("Krobus's shop has the Auto-Petter", entry.Key != null, $"{stock.Count} items for sale");
+            c.CheckEqual("it costs 200,000g", KrobusShop.AutoPetterPrice, entry.Value.Price);
+
+            c.Step("open Krobus's shop and buy one");
+            c.Require("the shop opens", Utility.TryOpenShopMenu(KrobusShop.ShopId, "Krobus"));
+            yield return Wait.Until(() => Game1.activeClickableMenu is StardewValley.Menus.ShopMenu, "the shop menu is open", 120);
+            var menu = (StardewValley.Menus.ShopMenu)Game1.activeClickableMenu;
+            var item = menu.forSale.FirstOrDefault(s => s.QualifiedItemId == KrobusShop.AutoPetterId);
+            c.Require("the shop menu lists the Auto-Petter", item != null);
+            yield return c.Show("Krobus sells the Auto-Petter");
+            c.Player.Money = KrobusShop.AutoPetterPrice;
+            bool bought = false;
+            try
+            {
+                c.Helper.Reflection.GetMethod(menu, "tryToPurchaseItem").Invoke<bool>(item!, null!, 1, 0, 0);
+                bought = true;
+            }
+            catch (Exception ex)
+            {
+                c.Check("buying runs", false, ex.Message);
+            }
+            if (bought)
+            {
+                c.CheckEqual("buying it costs 200,000g", 0, c.Player.Money);
+                bool got = menu.heldItem?.QualifiedItemId == KrobusShop.AutoPetterId || c.Carried(KrobusShop.AutoPetterId) > 0;
+                c.Check("the player gets the Auto-Petter", got, $"held: {menu.heldItem?.QualifiedItemId ?? "nothing"}");
+            }
+            menu.heldItem = null;
+            c.CloseMenu();
+            c.ClearBackpack();
+
+            c.Step("Auto-Petter at Krobus off");
+            cfg.AutoPetterAtKrobus = false;
+            c.S.Krobus.Apply();
+            stock = StardewValley.Internal.ShopBuilder.GetShopStock(KrobusShop.ShopId);
+            c.Check("off takes it out of the shop", stock.All(p => p.Key.QualifiedItemId != KrobusShop.AutoPetterId));
+        }
+        finally
+        {
+            c.Player.Money = money;
+            if (Game1.activeClickableMenu is StardewValley.Menus.ShopMenu)
+                c.CloseMenu();
+            // Put the player's own setting back, and reload the shop data to match it.
+            scope.Dispose();
+            c.S.Krobus.Apply(force: true);
+        }
     }
 
     private static IEnumerable<object?> Report(TestContext c)

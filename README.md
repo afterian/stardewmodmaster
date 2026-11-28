@@ -12,6 +12,7 @@ Two things in one repo:
 | Setting | Default | What it does |
 |---|---|---|
 | Speed bonus | 1 | Extra walking and running speed (0 = off, 1 is about a coffee, up to 5). |
+| Auto-Petter at Krobus | On | Krobus sells the Auto-Petter in the sewers for 200,000g. |
 | Pet animals each morning | On | Pets every farm animal nobody has petted yet, like an Auto-Petter everywhere. |
 | Fill pet bowls each morning | On | Fills every pet water bowl. |
 | Fences never break | On | Repairs every fence and gate to full health each morning. |

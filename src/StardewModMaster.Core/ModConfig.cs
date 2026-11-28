@@ -25,6 +25,9 @@ public sealed class ModConfig
     /// <summary>Every morning, water every tilled tile that has a crop. Off by default (it skips a big chore).</summary>
     public bool WaterCropsEachMorning { get; set; } = false;
 
+    /// <summary>Krobus sells the Auto-Petter (200,000g) in his shop in the sewers.</summary>
+    public bool AutoPetterAtKrobus { get; set; } = true;
+
     /// <summary>Show a short message with the mod pack's builds when a save loads.</summary>
     public bool ShowPackOnLoad { get; set; } = true;
 

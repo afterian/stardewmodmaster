@@ -59,6 +59,7 @@ public static class SettingsCatalog
     public const string General = "General";
     public const string Farm = "Farm (host only in multiplayer)";
     public const string Player = "Player";
+    public const string Shops = "Shops";
     public const string Debug = "Debug";
 
     public static IReadOnlyList<SettingDef> All { get; } = new[]
@@ -86,6 +87,10 @@ public static class SettingsCatalog
         SettingDef.Toggle(nameof(ModConfig.WaterCropsEachMorning), Farm, "Water crops each morning",
             "Every morning, waters every tilled tile that has a crop, everywhere.",
             c => c.WaterCropsEachMorning, (c, v) => c.WaterCropsEachMorning = v),
+
+        SettingDef.Toggle(nameof(ModConfig.AutoPetterAtKrobus), Shops, "Auto-Petter at Krobus",
+            "Krobus sells the Auto-Petter in his shop in the sewers, for 200,000g.",
+            c => c.AutoPetterAtKrobus, (c, v) => c.AutoPetterAtKrobus = v),
 
         SettingDef.Toggle(nameof(ModConfig.DebugTools), Debug, "Debug tools",
             "Shows buttons here to check the mod pack, write a debug report and run the play-tester, and turns on the smm_give cheat.",

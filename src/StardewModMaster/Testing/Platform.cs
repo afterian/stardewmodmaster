@@ -19,6 +19,7 @@ internal sealed class TestServices
 {
     public ModConfig Config { get; init; } = null!;
     public SpeedTweak Speed { get; init; } = null!;
+    public KrobusShop Krobus { get; init; } = null!;
     public MorningTweaks Morning { get; init; } = null!;
     public PackInfo Pack { get; init; } = null!;
     public Diagnostics Diagnostics { get; init; } = null!;

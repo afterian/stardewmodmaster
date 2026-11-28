@@ -22,6 +22,7 @@ public sealed class ModEntry : Mod
     private ModConfig config = new();
     private KeybindList menuKey = new();
     private SpeedTweak speed = null!;
+    private KrobusShop krobus = null!;
     private PackInfo pack = null!;
     private Diagnostics diagnostics = null!;
     private TestRunner tester = null!;
@@ -36,6 +37,8 @@ public sealed class ModEntry : Mod
 
         speed = new SpeedTweak(config);
         speed.Register(helper);
+        krobus = new KrobusShop(helper, config);
+        krobus.Register();
         var morning = new MorningTweaks(Monitor, config);
         morning.Register(helper);
         pack = new PackInfo(helper, Monitor, config);
@@ -52,6 +55,7 @@ public sealed class ModEntry : Mod
         {
             Config = config,
             Speed = speed,
+            Krobus = krobus,
             Morning = morning,
             Pack = pack,
             Diagnostics = diagnostics,
@@ -135,6 +139,7 @@ public sealed class ModEntry : Mod
     {
         ParseMenuKey();
         speed.Apply();
+        krobus.Apply();
     }
 
     private void ParseMenuKey()
