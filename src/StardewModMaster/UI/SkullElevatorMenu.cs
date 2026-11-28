@@ -155,11 +155,12 @@ internal sealed class SkullElevatorMenu : IClickableMenu
             var src = new Rectangle(c.scale > 1f ? 267 : 256, 256, 10, 10);
             b.Draw(Game1.mouseCursors, new Vector2(c.bounds.X - 4, c.bounds.Y + 4), src, Color.Black * 0.5f, 0f, Vector2.Zero, 6.4f, SpriteEffects.None, 0.865f);
             b.Draw(Game1.mouseCursors, new Vector2(c.bounds.X, c.bounds.Y), src, Color.White, 0f, Vector2.Zero, 6.4f, SpriteEffects.None, 0.866f);
-            // NumberSprite draws right to left from the last digit; digits are 8px, drawn at 4x scale.
+            // NumberSprite draws right to left, centred on the given point for the last digit;
+            // digits are 8px, drawn at 4x scale.
             int digits = NumberSprite.numberOfDigits(level);
-            float scale = digits >= 4 ? 0.375f : 0.5f;
+            float scale = digits >= 4 ? 0.4f : 0.5f;
             float w = 8 * 4 * scale;
-            var pos = new Vector2(c.bounds.X + Button / 2f + digits * w / 2f - w, c.bounds.Y + Button / 2f - w / 2f);
+            var pos = new Vector2(c.bounds.X + Button / 2f + digits * w / 2f - w / 2f, c.bounds.Y + Button / 2f);
             NumberSprite.draw(level, b, pos, level == currentLevel ? Color.Gray * 0.75f : Color.Gold, scale, 0.87f, 1f, 0);
         }
         if (Pages > 1)
