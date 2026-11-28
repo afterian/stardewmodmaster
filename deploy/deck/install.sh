@@ -110,8 +110,14 @@ if assets: print(assets[0]["browser_download_url"])' 2>/dev/null)
   python3 - "$TMP/smapi.zip" "$TMP/x" <<'PY' || fail "Couldn't unzip SMAPI."
 import os, sys, zipfile
 def extract(src, dest, depth=0):
+    # Python's extractall drops Unix permissions, and SMAPI's installer is a program
+    # (internal/linux/SMAPI.Installer) that must stay executable, so restore them.
     with zipfile.ZipFile(src) as z:
-        z.extractall(dest)
+        for info in z.infolist():
+            path = z.extract(info, dest)
+            mode = (info.external_attr >> 16) & 0o777
+            if mode and not info.is_dir():
+                os.chmod(path, mode)
     if depth >= 2:
         return
     for root, _, files in os.walk(dest):
@@ -123,6 +129,9 @@ extract(sys.argv[1], sys.argv[2])
 PY
   INSTALLER=$(find "$TMP/x" -name "install on Linux.sh" | head -n1)
   [ -n "$INSTALLER" ] || fail "The SMAPI download didn't contain 'install on Linux.sh'."
+  # In case the zip carried no permissions: the installer and its launchers must be executable.
+  find "$(dirname "$INSTALLER")" -type f \( -name "*.sh" -o -name "SMAPI.Installer" -o -name "*.command" \) -exec chmod +x {} + 2>/dev/null
+  echo "Installing SMAPI into: $GAME"
   # --install/--game-path/--no-prompt skip SMAPI's questions; stdin from /dev/null answers anything left.
   ( cd "$(dirname "$INSTALLER")" && bash "./install on Linux.sh" --install --game-path "$GAME" --no-prompt < /dev/null ) || true
   rm -rf "$TMP"
