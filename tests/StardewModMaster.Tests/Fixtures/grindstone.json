@@ -1,0 +1,174 @@
+// Old Grindstone, the floor 70 boss. Teaches: leave the rings (the slam rolls out two rings, one after the other),
+// step off the lane (rolls; from 50% bounces back), watch the landing marks (pebble toss).
+{
+  "Id": "Grindstone",
+  "Name": "Old Grindstone",
+  "MineLevel": 70,
+  "Health": 4000,
+  "ContactDamage": 12,
+  "MoveSpeed": 1.2,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 18,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "140,140,130",
+  "HitWidth": 2.5,
+  "HitHeight": 1.8,
+  "Attacks": [
+    {
+      "Id": "slam",
+      "WindupMs": 700,
+      "HoldMs": 1000,
+      "StrikeMs": 250,
+      "RecoveryMs": 300,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 3,
+        "InnerRadius": 1,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "FollowUp": "slam-wave",
+      "MaxRange": 5,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "slam-wave",
+      "WindupMs": 0,
+      "HoldMs": 1000,
+      "StrikeMs": 250,
+      "RecoveryMs": 1600,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 5,
+        "InnerRadius": 4,
+        "OnSelf": true
+      },
+      "Damage": 24,
+      "FollowUpOnly": true
+    },
+    {
+      "Id": "roll",
+      "WindupMs": 700,
+      "HoldMs": 1100,
+      "StrikeMs": 600,
+      "RecoveryMs": 1700,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 8,
+        "Width": 3,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "Knockback": 12,
+      "Dash": true,
+      "MinRange": 3,
+      "Weight": 2,
+      "UntilPhase": 0
+    },
+    {
+      "Id": "roll-bounce",
+      "WindupMs": 700,
+      "HoldMs": 1100,
+      "StrikeMs": 600,
+      "RecoveryMs": 300,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 8,
+        "Width": 3,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "Knockback": 12,
+      "Dash": true,
+      "MinRange": 3,
+      "Weight": 2,
+      "FromPhase": 1,
+      "FollowUp": "roll-back",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "roll-back",
+      "WindupMs": 300,
+      "HoldMs": 1000,
+      "StrikeMs": 600,
+      "RecoveryMs": 1700,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 8,
+        "Width": 3,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "Knockback": 12,
+      "Dash": true,
+      "FollowUpOnly": true
+    },
+    {
+      "Id": "pebble-toss",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 250,
+      "RecoveryMs": 1100,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 6,
+        "Spread": 3
+      },
+      "Damage": 18,
+      "Weight": 2
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 0,
+      "PaceScale": 0.85,
+      "Message": "{0} pounds his chest. Moss everywhere!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_GrindstoneHeart",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)390",
+      "Min": 20,
+      "Max": 40,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)86",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 0.6
+    }
+  ]
+}

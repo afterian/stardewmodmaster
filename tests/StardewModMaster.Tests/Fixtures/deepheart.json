@@ -1,0 +1,405 @@
+// The Deep Heart, the floor 120 boss: the mines' heart remembers every boss you beat.
+// Teaches: leave the ring (pulse), remember each boss (echoes of every earlier boss's signature move).
+// From 50%: echoes come in pairs, back to back, and crystal shards join in.
+{
+  "Id": "DeepHeart",
+  "Name": "The Deep Heart",
+  "MineLevel": 120,
+  "Health": 8000,
+  "ContactDamage": 16,
+  "MoveSpeed": 1.3,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 22,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "200,120,220",
+  "HitWidth": 2.5,
+  "HitHeight": 1.8,
+  "Attacks": [
+    {
+      "Id": "pulse",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 3,
+        "InnerRadius": 1,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "MaxRange": 5,
+      "Weight": 3
+    },
+    {
+      "Id": "echo-mudmaw",
+      "WindupMs": 600,
+      "TrackMs": 900,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "Tracks": true
+      },
+      "Damage": 26,
+      "Weight": 1,
+      "MinRange": 2
+    },
+    {
+      "Id": "echo-rootmother",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Line",
+        "OnSelf": true,
+        "Length": 7,
+        "Width": 1,
+        "Offset": 1
+      },
+      "Damage": 24,
+      "Weight": 1,
+      "MaxRange": 9
+    },
+    {
+      "Id": "echo-rustvow",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Cone",
+        "Length": 3,
+        "Width": 5,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "Weight": 1,
+      "MaxRange": 4
+    },
+    {
+      "Id": "echo-rimeback",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 4,
+        "InnerRadius": 2,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "Weight": 1,
+      "MaxRange": 5
+    },
+    {
+      "Id": "echo-glasswing",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Cone",
+        "Length": 5,
+        "Width": 5,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 24,
+      "Weight": 1,
+      "SlowMs": 1500,
+      "MaxRange": 6
+    },
+    {
+      "Id": "echo-choir",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Bar",
+        "Length": 6,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 26,
+      "Weight": 1
+    },
+    {
+      "Id": "echo-grindstone",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 6,
+        "Spread": 3
+      },
+      "Damage": 22,
+      "Weight": 1
+    },
+    {
+      "Id": "echo-cindershell",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "Count": 4,
+        "Spread": 4
+      },
+      "Damage": 26,
+      "Weight": 1
+    },
+    {
+      "Id": "echo-embertwins",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Cross",
+        "Length": 5,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "Weight": 1
+    },
+    {
+      "Id": "echo-wyrmling",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Cone",
+        "Length": 6,
+        "Width": 7,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "Weight": 1,
+      "MaxRange": 7
+    },
+    {
+      "Id": "echo-warden",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 7,
+        "Spread": 4
+      },
+      "Damage": 28,
+      "Weight": 1
+    },
+    {
+      "Id": "pair-warden",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 250,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 7,
+        "Spread": 4
+      },
+      "Damage": 28,
+      "Weight": 2,
+      "FromPhase": 1,
+      "FollowUp": "pair-warden-embertwins",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "pair-warden-embertwins",
+      "WindupMs": 300,
+      "HoldMs": 1100,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": {
+        "Shape": "Cross",
+        "Length": 5,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "FollowUpOnly": true
+    },
+    {
+      "Id": "pair-rimeback",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 250,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 4,
+        "InnerRadius": 2,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "Weight": 2,
+      "MaxRange": 5,
+      "FromPhase": 1,
+      "FollowUp": "pair-rimeback-glasswing",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "pair-rimeback-glasswing",
+      "WindupMs": 300,
+      "HoldMs": 1100,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": {
+        "Shape": "Cone",
+        "Length": 5,
+        "Width": 5,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 24,
+      "SlowMs": 1500,
+      "FollowUpOnly": true
+    },
+    {
+      "Id": "pair-mudmaw",
+      "WindupMs": 600,
+      "TrackMs": 900,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 250,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "Tracks": true
+      },
+      "Damage": 26,
+      "Weight": 2,
+      "MinRange": 2,
+      "FromPhase": 1,
+      "FollowUp": "pair-mudmaw-rootmother",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "pair-mudmaw-rootmother",
+      "WindupMs": 300,
+      "HoldMs": 1100,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": {
+        "Shape": "Line",
+        "OnSelf": true,
+        "Length": 7,
+        "Width": 1,
+        "Offset": 1
+      },
+      "Damage": 24,
+      "FollowUpOnly": true
+    },
+    {
+      "Id": "pair-cindershell",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 250,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "Count": 4,
+        "Spread": 4
+      },
+      "Damage": 26,
+      "Weight": 2,
+      "FromPhase": 1,
+      "FollowUp": "pair-cindershell-choir",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "pair-cindershell-choir",
+      "WindupMs": 300,
+      "HoldMs": 1100,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": {
+        "Shape": "Bar",
+        "Length": 6,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 26,
+      "FollowUpOnly": true
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 3,
+      "PaceScale": 0.85,
+      "Message": "{0} flares with every colour of the mines!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 3,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_DeepHeartShard",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)72",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 0.5
+    },
+    {
+      "ItemId": "(O)74",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 0.05
+    },
+    {
+      "ItemId": "(O)337",
+      "Min": 2,
+      "Max": 4,
+      "Chance": 1
+    }
+  ]
+}

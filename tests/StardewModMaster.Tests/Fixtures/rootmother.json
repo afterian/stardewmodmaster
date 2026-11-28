@@ -1,0 +1,104 @@
+// Rootmother, the floor 20 boss. Normal values; Relaxed (default) and Souls scale them. Times in ms, distances in tiles.
+// Teaches: watch the ground move (burrow), step off the line (acid). Phase 2 at 50%: three beetle grubs.
+{
+  "Id": "Rootmother",
+  "Name": "Rootmother, the Beetle Queen",
+  "MineLevel": 20,
+  "Health": 1500,
+  "ContactDamage": 7,
+  "MoveSpeed": 1.6,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 12,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "120,90,50",
+  "HitWidth": 1.5,
+  "HitHeight": 1.2,
+  "Attacks": [
+    {
+      "Id": "burrow",
+      "WindupMs": 600,
+      "TrackMs": 1300,
+      "HoldMs": 1100,
+      "StrikeMs": 250,
+      "RecoveryMs": 1600,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "Tracks": true
+      },
+      "Damage": 22,
+      "Knockback": 8,
+      "MinRange": 2,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.3
+    },
+    {
+      "Id": "acid-line",
+      "WindupMs": 500,
+      "HoldMs": 900,
+      "StrikeMs": 300,
+      "RecoveryMs": 1100,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 7,
+        "Width": 1,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 14,
+      "MaxRange": 9,
+      "Weight": 2
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 3,
+      "PaceScale": 0.85,
+      "Message": "{0} rears up and calls her grubs!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_RootmotherCrown",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)684",
+      "Min": 4,
+      "Max": 8,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)420",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 0.5
+    }
+  ]
+}

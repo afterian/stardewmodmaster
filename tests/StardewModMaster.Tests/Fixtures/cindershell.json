@@ -1,0 +1,115 @@
+// Cindershell, the floor 80 boss. Teaches: follow the drawn paths (fireballs land on marked tiles), leave the ring
+// (shell spin), watch the cracks (eruption). Phase 2 at 50%: three ember sprites.
+{
+  "Id": "Cindershell",
+  "Name": "Cindershell, the Lava Tortoise",
+  "MineLevel": 80,
+  "Health": 4700,
+  "ContactDamage": 13,
+  "MoveSpeed": 1.0,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 18,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "80,60,50",
+  "HitWidth": 2.5,
+  "HitHeight": 1.8,
+  "Attacks": [
+    {
+      "Id": "fireball-volley",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1100,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 5,
+        "Spread": 3
+      },
+      "Damage": 24,
+      "Weight": 2
+    },
+    {
+      "Id": "shell-spin",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 600,
+      "RecoveryMs": 1600,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 2,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "Knockback": 10,
+      "MaxRange": 4,
+      "Weight": 2
+    },
+    {
+      "Id": "eruption",
+      "WindupMs": 700,
+      "HoldMs": 1100,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "Count": 4,
+        "Spread": 4
+      },
+      "Damage": 26,
+      "Weight": 2
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 3,
+      "PaceScale": 0.8,
+      "Message": "{0} erupts! Little embers hop out.",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_CindershellPlate",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)82",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)382",
+      "Min": 5,
+      "Max": 10,
+      "Chance": 1
+    }
+  ]
+}

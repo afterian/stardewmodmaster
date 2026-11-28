@@ -1,0 +1,132 @@
+// The Frozen Choir, the floor 60 boss: three ghosts (low, mid, high) side by side, one health bar.
+// Teaches: watch who's singing (solo note rings round one ghost), don't stand in the row between them (harmony beam),
+// step off the lane (the high ghost swoops, the others follow).
+{
+  "Id": "Choir",
+  "Name": "The Frozen Choir",
+  "MineLevel": 60,
+  "Health": 3400,
+  "ContactDamage": 10,
+  "MoveSpeed": 1.6,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 16,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "150,200,230",
+  "HitWidth": 5.5,
+  "HitHeight": 1.2,
+  "Members": [
+    {
+      "Id": "low",
+      "Offset": -2
+    },
+    {
+      "Id": "mid",
+      "Offset": 0
+    },
+    {
+      "Id": "high",
+      "Offset": 2
+    }
+  ],
+  "Attacks": [
+    {
+      "Id": "solo-note",
+      "WindupMs": 500,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1100,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 2,
+        "OnSelf": true
+      },
+      "Damage": 24,
+      "Lead": "random",
+      "Weight": 3
+    },
+    {
+      "Id": "harmony-beam",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 400,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Bar",
+        "Length": 6,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "Weight": 2
+    },
+    {
+      "Id": "solo-swoop",
+      "WindupMs": 500,
+      "HoldMs": 900,
+      "StrikeMs": 450,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 6,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 20,
+      "Lead": "high",
+      "Dash": true,
+      "MinRange": 3,
+      "Weight": 2
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 0,
+      "PaceScale": 0.85,
+      "Message": "{0} hits one big note together!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_ChoirCandle",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)768",
+      "Min": 2,
+      "Max": 5,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)62",
+      "Min": 1,
+      "Max": 2,
+      "Chance": 0.5
+    }
+  ]
+}

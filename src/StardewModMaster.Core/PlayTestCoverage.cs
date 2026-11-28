@@ -14,7 +14,7 @@ public static class PlayTestCoverage
     /// <summary>Every scenario id the play-tester has (kept in step with Scenarios.All by the `coverage` scenario).</summary>
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
-        "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "combat-lab", "report",
+        "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "combat-lab", "report", "boss-trials",
     };
 
     private static PlayTestFeature F(string id, string what, params string[] scenarios) => new(id, what, scenarios);
@@ -38,6 +38,7 @@ public static class PlayTestCoverage
         F("setting:ShowMonsterHealth", "The overlay label shows a monster's health; off hides it", "combat-lab"),
         F("setting:FightReports", "A boss kill writes a report (damage dealt, hits by source, dials) and a fight-log.csv line", "combat-lab"),
         F("combat-lab-menu", "Debug tools shows the Combat lab settings and buttons; percent arrows step by 10", "settings-menu"),
+        F("boss-trials", "Every Stardew Baddies boss in its real home: wakes, every act's roar and adds, every attack hits a player in its zone (damage, push, slow, mud, adds, charge) and misses one who stepped out, openings, stagger, the tree, lure and snare tricks, rests, parts breaking and what that weakens, the finisher once, the kill with drops, record, recipes and chest", "boss-trials"),
         F("pack-loads", "Every mod in the test Mods folder loads, and no pack mod logged an error", "pack"),
         F("online-services", "Steam's online services connect (co-op), when started from Steam", "online"),
         F("config", "config.json loads, is in range and every setting has a menu line", "startup"),

@@ -1,0 +1,155 @@
+// Sir Rustvow, the floor 30 boss. Teaches: get out of the cone (cleave, a full second's hold), step aside (shield shove),
+// and from 50% count to three (three marked swings with a gap after each, longer than the hit invincibility).
+{
+  "Id": "Rustvow",
+  "Name": "Sir Rustvow, the Empty Armour",
+  "MineLevel": 30,
+  "Health": 1900,
+  "ContactDamage": 8,
+  "MoveSpeed": 1.5,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 14,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "170,90,50",
+  "HitWidth": 1.5,
+  "HitHeight": 1.2,
+  "Attacks": [
+    {
+      "Id": "cleave",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 250,
+      "RecoveryMs": 1500,
+      "Zone": {
+        "Shape": "Cone",
+        "Length": 3,
+        "Width": 5,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 26,
+      "MaxRange": 4,
+      "Weight": 3
+    },
+    {
+      "Id": "shield-shove",
+      "WindupMs": 500,
+      "HoldMs": 900,
+      "StrikeMs": 400,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 5,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 18,
+      "Knockback": 12,
+      "Dash": true,
+      "MinRange": 2,
+      "Weight": 2
+    },
+    {
+      "Id": "combo-1",
+      "WindupMs": 500,
+      "HoldMs": 700,
+      "StrikeMs": 200,
+      "RecoveryMs": 450,
+      "Zone": {
+        "Shape": "Arc",
+        "Radius": 2,
+        "OnSelf": true
+      },
+      "Damage": 14,
+      "FromPhase": 1,
+      "FollowUp": "combo-2",
+      "MaxRange": 4,
+      "Weight": 3,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "combo-2",
+      "WindupMs": 300,
+      "HoldMs": 900,
+      "StrikeMs": 200,
+      "RecoveryMs": 450,
+      "Zone": {
+        "Shape": "Arc",
+        "Radius": 2,
+        "OnSelf": true
+      },
+      "Damage": 14,
+      "FollowUpOnly": true,
+      "FollowUp": "combo-3",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "combo-3",
+      "WindupMs": 300,
+      "HoldMs": 900,
+      "StrikeMs": 250,
+      "RecoveryMs": 1700,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 3,
+        "Width": 3,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 18,
+      "FollowUpOnly": true,
+      "RecoveryDamageTaken": 1.5
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 1,
+      "PaceScale": 0.85,
+      "Message": "{0} raises his sword. His moth is cross!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_RustvowOath",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)380",
+      "Min": 5,
+      "Max": 10,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)335",
+      "Min": 1,
+      "Max": 2,
+      "Chance": 0.5
+    }
+  ]
+}

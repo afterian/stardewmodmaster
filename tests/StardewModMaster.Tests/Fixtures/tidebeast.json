@@ -1,0 +1,231 @@
+{
+  // The Thing Beneath the Tide: a world boss on the beach at night, the last one to unlock (mine floor 120).
+  // Values are for Normal; Relaxed (default) and Souls scale them. Times in ms, distances in tiles.
+  // Four acts (docs/world-boss-fights.md). Signature: the tide. At low tide it's stranded on the sand for a moment
+  // and its body takes full damage; at high tide only the tentacles reach the shore, and the body takes half damage
+  // except while it's open after an attack. Every change is announced 3 s ahead.
+  "Id": "Tidebeast",
+  "Name": "The Thing Beneath the Tide",
+  "Health": 12000,
+  "ContactDamage": 14,
+  "MoveSpeed": 1.4,
+  "WakeRangeTiles": 8,
+  "WakeMs": 1800,
+  "GapMs": 1100,
+  "Poise": 22,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "120,70,120",
+  "HitWidth": 4,
+  "HitHeight": 2.5,
+  "ArenaRadius": 12,
+  // The Act 3 eyeball adds are tougher than slimelets.
+  "AddHealth": 90,
+  "World": {
+    "Location": "Beach",
+    "TileX": 45,
+    "TileY": 25,
+    "UnlockMineLevel": 120,
+    "FromTime": 1800,
+    "Letter": "@,^Something BIG has been washing up by the pier after dark. Eyes. Lots of eyes. And a sea star stuck to it, poor thing.^^It comes out at 6 in the evening. Watch the tide: when the water goes out, the big lump's stuck on the sand and you can give it a good whack. When the water comes in, go for the tentacles.^^If you've got a fish to spare, throw it. Tentacles can't resist a fish.^^   -Willy[#]Something in the tide"
+  },
+  "Tide": {
+    // Slow tides in Act 1, quicker from Act 3. Every low tide strands it; in Act 4 for longer.
+    "CycleMs": [44000, 40000, 32000, 32000],
+    "LowShare": 0.4,
+    "WarnMs": 3000,
+    "StrandMs": [3500, 3000, 3000, 5000],
+    "StrandDamageTaken": 1.5,
+    "HighDamageTaken": 0.5
+  },
+  // A dropped fish draws a tentacle over to grab it. It stays put for 4 s: an easy tentacle break.
+  "Lure": { "Categories": [-4], "Items": [], "RangeTiles": 7, "SniffMs": 600, "EatMs": 4000, "DamageTaken": 1.25, "Walk": false, "Message": "A tentacle snakes toward the fish..." },
+  "Attacks": [
+    {
+      // Bubbles, then the sand bulges on marked tiles and tentacles burst up. Leave the tiles. One fewer burst for
+      // each broken tentacle (never fewer than one).
+      "Id": "tentacle-burst",
+      "WindupMs": 700,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1400,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Count": 5, "Spread": 3 },
+      "FewerWith": "tentacles",
+      "Damage": 30,
+      "Weight": 3,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // A tentacle lies down and its arc is marked. Leave the arc or get behind it. The tentacle is open after.
+      "Id": "tentacle-sweep",
+      "NeedsPart": "tentacles",
+      "WindupMs": 700,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Arc", "Radius": 4, "OnSelf": true },
+      "Damage": 32,
+      "Knockback": 10,
+      "MaxRange": 5,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 2: a circle grows under one player for 1.5 s. Step out. If it catches you, you're held (not hurt much):
+      // friends hit it to free you, or press a direction 6 times to wriggle free. The tentacle stays open meanwhile.
+      "Id": "grab",
+      "FromPhase": 1,
+      "NeedsPart": "tentacles",
+      "WindupMs": 500,
+      "TrackMs": 600,
+      "HoldMs": 1500,
+      "StrikeMs": 200,
+      "RecoveryMs": 3000,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Tracks": true },
+      "Damage": 12,
+      "Grab": true,
+      "GrabMs": 3000,
+      "MinRange": 2,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.5
+    },
+    {
+      // Act 2, low tide only: it rises, eyes open one by one, and a wide beam is marked. Two rocks burst up in the
+      // lane: hide behind one. Gone once the big eye breaks.
+      "Id": "gaze-beam",
+      "FromPhase": 1,
+      "When": "low-tide",
+      "NeedsPart": "big-eye",
+      "WindupMs": 900,
+      "HoldMs": 1200,
+      "StrikeMs": 600,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Line", "Length": 10, "Width": 3, "Offset": 1, "OnSelf": true },
+      "Rocks": 2,
+      "Damage": 38,
+      "MinRange": 2,
+      "Weight": 3,
+      "RecoveryDamageTaken": 1.5
+    },
+    {
+      // Act 2: it sinks, then bubbles follow you and show where it'll come up. Get away from the bubbles: a splash
+      // ring where it surfaces. It can't be hit while it's under. Gone once the sea star is freed.
+      "Id": "dive",
+      "FromPhase": 1,
+      "NeedsPart": "sea-star",
+      "Dive": true,
+      "WindupMs": 700,
+      "TrackMs": 1200,
+      "HoldMs": 1300,
+      "StrikeMs": 300,
+      "RecoveryMs": 1600,
+      "Zone": { "Shape": "Circle", "Radius": 2, "Tracks": true },
+      "Damage": 32,
+      "Knockback": 8,
+      "MinRange": 3,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 3: the body squeezes, then a ring of ink with one marked gap. Stand in the gap (or right up close).
+      "Id": "ink-ring",
+      "FromPhase": 2,
+      "UntilPhase": 2,
+      "WindupMs": 800,
+      "HoldMs": 1300,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Ring", "Radius": 5, "InnerRadius": 2, "GapDegrees": 70, "OnSelf": true },
+      "AimRandom": true,
+      "Damage": 34,
+      "MaxRange": 7,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 4: two rings, one after the other, with the gaps on opposite sides.
+      "Id": "ink-ring-double",
+      "FromPhase": 3,
+      "WindupMs": 800,
+      "HoldMs": 1300,
+      "StrikeMs": 300,
+      "RecoveryMs": 200,
+      "Zone": { "Shape": "Ring", "Radius": 5, "InnerRadius": 2, "GapDegrees": 70, "OnSelf": true },
+      "AimRandom": true,
+      "FollowUp": "ink-ring-back",
+      "Damage": 34,
+      "MaxRange": 7,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "ink-ring-back",
+      "FollowUpOnly": true,
+      "WindupMs": 900,
+      "HoldMs": 1300,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Ring", "Radius": 5, "InnerRadius": 2, "GapDegrees": 70, "OnSelf": true },
+      "Turn": 2,
+      "Damage": 34,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 3 on, high tide only: the water darkens, then lanes of ink roll in. Stand between the lanes. Ink
+      // slows more than it hurts.
+      "Id": "ink-wave",
+      "FromPhase": 2,
+      "When": "high-tide",
+      "WindupMs": 700,
+      "HoldMs": 1000,
+      "StrikeMs": 400,
+      "RecoveryMs": 1000,
+      "Zone": { "Shape": "Lanes", "Radius": 3, "Spacing": 3, "Width": 1, "Length": 8 },
+      "Damage": 10,
+      "SlowMs": 2500,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    }
+  ],
+  "Parts": [
+    { "Id": "tentacle-upper-left", "Group": "tentacles", "Hits": 5, "ExposedDuring": ["tentacle-burst", "tentacle-sweep", "grab", "eat"], "Drop": "(O)afterian.StardewBaddies_TentacleTip" },
+    { "Id": "tentacle-upper-right", "Group": "tentacles", "Hits": 5, "ExposedDuring": ["tentacle-burst", "tentacle-sweep", "grab", "eat"], "Drop": "(O)afterian.StardewBaddies_TentacleTip" },
+    { "Id": "tentacle-lower-left", "Group": "tentacles", "Hits": 5, "ExposedDuring": ["tentacle-burst", "tentacle-sweep", "grab", "eat"], "Drop": "(O)afterian.StardewBaddies_TentacleTip" },
+    { "Id": "tentacle-lower-right", "Group": "tentacles", "Hits": 5, "ExposedDuring": ["tentacle-burst", "tentacle-sweep", "grab", "eat"], "Drop": "(O)afterian.StardewBaddies_TentacleTip" },
+    // Hit it 5 times while it's stranded to free it: it hops onto your head and the Thing forgets how to dive.
+    { "Id": "sea-star", "Group": "sea-star", "Hits": 5, "ExposedDuring": ["stranded"], "FlinchMs": 2000 },
+    { "Id": "big-eye", "Group": "big-eye", "Hits": 8, "ExposedDuring": ["gaze-beam", "dive", "stranded"], "Drop": "(O)afterian.StardewBaddies_BigEyeLens" }
+  ],
+  "Phases": [
+    {
+      // Act 2, The Gaze: it rises at low tide. Gaze beam, grab and dive join in.
+      "AtHealth": 0.7,
+      "PaceScale": 0.95,
+      "Message": "{0} rises out of the water!",
+      "Roar": { "Id": "gaze-roar", "WindupMs": 300, "HoldMs": 1400, "StrikeMs": 0, "RecoveryMs": 500, "Zone": { "Shape": "Circle", "Radius": 2, "OnSelf": true }, "Damage": 0 }
+    },
+    {
+      // Act 3, Spawn: enraged. Eyeball adds, the ink ring and ink waves. Tides are faster.
+      "AtHealth": 0.4,
+      "Adds": 3,
+      "PaceScale": 0.85,
+      "Message": "{0} is enraged! Eyeballs everywhere!",
+      "Roar": { "Id": "spawn-roar", "WindupMs": 300, "HoldMs": 1400, "StrikeMs": 0, "RecoveryMs": 500, "Zone": { "Shape": "Circle", "Radius": 2, "OnSelf": true }, "Damage": 0 }
+    },
+    {
+      // Act 4, Deep Dark: the screen goes dark round each player. Same recovery windows, longer strandings.
+      "AtHealth": 0.2,
+      "PaceScale": 1,
+      "Dark": true,
+      "Message": "The lights go out. {0} is tired, but it's dark...",
+      "Roar": { "Id": "dark-roar", "WindupMs": 300, "HoldMs": 1200, "StrikeMs": 0, "RecoveryMs": 600, "Zone": { "Shape": "Circle", "Radius": 1, "OnSelf": true }, "Damage": 0 }
+    }
+  ],
+  "Drops": [
+    { "ItemId": "(O)afterian.StardewBaddies_TidebeastEye", "Min": 1, "Max": 1, "Chance": 1 },
+    { "ItemId": "(O)afterian.StardewBaddies_EliteEssence", "Min": 5, "Max": 8, "Chance": 1 },
+    { "ItemId": "(O)797", "Min": 1, "Max": 1, "Chance": 0.3 },
+    { "ItemId": "(O)72", "Min": 1, "Max": 2, "Chance": 0.5 }
+  ]
+}

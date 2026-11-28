@@ -42,6 +42,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | krobus-shop | Krobus's shop sells the Auto-Petter for 200,000g, buying one works, and turning the setting off takes it out |
 | skull-elevator | (launched sessions only) Walking into the Skull Cavern opens the elevator with stops down to 1000; pressing 1000 rides there; with the setting off nothing opens |
 | combat-lab | Monster and boss health dials scale max health (and the boss bar's); the damage dials scale a hit, 0% blocks it; a boss kill writes a fight report and a fight-log.csv line. Uses a real Mudmaw when Stardew Baddies is loaded, else a stand-in |
+| boss-trials | (launched sessions only, `-Only boss-trials`) Stardew Baddies' testing ground: every boss walked through every act and mechanic in its real home. See below |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.
@@ -79,6 +80,35 @@ in it only works while Debug tools is on, so turning Debug tools off puts every 
 Mod Master never references Baddies' code: it reads the tags Baddies puts on its monsters
 (`afterian.StardewBaddies/Boss`, `/State`, `/Attack`, `/MaxHealth`) and calls its console commands. If Baddies renames
 those, update `Testing/CombatLab.cs`.
+
+## Boss trials (Stardew Baddies' testing ground)
+
+`deploy\selftest.bat -Pack -Only boss-trials` plays every boss Stardew Baddies has, at Normal difficulty (where the
+boss file's numbers are the real ones), in its real home: a mine boss on its floor, a world boss on its day's spot.
+`-Boss Mudmaw,Guest` plays only those; `-AddMods C:\path\StardewBaddies.zip` uses that build of Baddies instead of the
+pack's. It takes a while (the default timeout is 90 minutes for this run). One line per trial goes to
+`boss-trials.txt` beside the report: `PASS`, `FAIL` (with the checks that passed out of all), or `----` (nothing to check).
+
+Baddies gives Mod Master its test hooks through its mod API (`IStardewBaddiesApi`; Mod Master's copy is
+`Testing/BaddiesApi.cs`): force an attack, freeze or calm the boss, pause its tide, and read its state, beat, zone
+tiles, parts, poise and an event log ("attack-start:belly-flop", "strike:...", "phase:1", "grab" ...). The plan is built
+from each boss's data (`BossTrialPlan` in `StardewModMaster.Core/BossTrials.cs`, checked by `dotnet test` against
+copies of the boss files in `tests/StardewModMaster.Tests/Fixtures`), so a new boss gets trials with no new test code.
+For every boss:
+
+- **Wake:** asleep and harmless far away, wakes when you come close, can't be hurt while it gets up, then hurts to touch.
+- **Each act:** the roar (it can't be hurt, its message, its adds), which attacks it can pick (act, parts, tide).
+- **Each attack**, the first act it comes in: it hits a player in its locked zone (damage, push, slow, mud patches,
+  adds, a charge down its lane, a grab, a pull, a stare that freezes you) and misses one who stepped out, stood on a
+  safe tile (glowing ring, rock's shadow) or looked away; shields and dives can't be hurt; blinks, teleports and
+  reflections; its opening after the strike takes the file's bonus damage; rests after an attack.
+- **Mechanics:** stagger, a charge into a tree (world bosses), lures (fruit, a Smelly Lure, or the boss's own bait),
+  snares, rests every few attacks, the tide (warning, stranded, damage at high and low tide), parts breaking only while
+  exposed (flinch, drop), weaker or missing attacks and fewer rays without them, the finisher at its health, once.
+- **Death:** its drops, the kill record, its reward recipes, the fight report, and a mine floor's chest.
+
+Refresh the fixtures when bosses change: copy `stardewbaddies/src/StardewBaddies/assets/bosses/*.json` into
+`tests/StardewModMaster.Tests/Fixtures/`.
 
 ## When something fails
 

@@ -144,10 +144,16 @@ internal sealed class CombatLab
 
     // ---------------------------------------------------------------- damage dials (Harmony)
 
+    /// <summary>
+    /// Sees every hit the local player takes from a monster: (who, damage it asked for, health actually lost). The boss
+    /// trials use it to tell an attack's strike from contact damage. Works with Debug tools off too.
+    /// </summary>
+    public static Action<Monster, int, int>? Observer { get; set; }
+
     /// <summary>Scales a hit by the dial. 0% can't be done by scaling (the game makes every hit at least 1), so it skips the hit.</summary>
-    private static bool BeforeTakeDamage(Farmer __instance, ref int damage, Monster damager, out (int Health, int Raw) __state)
+    private static bool BeforeTakeDamage(Farmer __instance, ref int damage, Monster damager, out (int Health, int Raw, bool Record) __state)
     {
-        __state = (-1, damage);
+        __state = (__instance.health, damage, false);
         var lab = instance;
         if (lab == null || !lab.Active || damager == null || !__instance.IsLocalPlayer)
             return true;
@@ -166,7 +172,7 @@ internal sealed class CombatLab
                 }
                 return false;
             }
-            __state = (__instance.health, damage);
+            __state = (__instance.health, damage, true);
             damage = CombatDials.ScaledDamage(damage, percent);
         }
         catch (Exception ex)
@@ -176,14 +182,25 @@ internal sealed class CombatLab
         return true;
     }
 
-    private static void AfterTakeDamage(Farmer __instance, Monster damager, (int Health, int Raw) __state)
+    private static void AfterTakeDamage(Farmer __instance, Monster damager, (int Health, int Raw, bool Record) __state)
     {
+        int taken = Math.Max(0, __state.Health - __instance.health);
+        if (damager != null && __instance.IsLocalPlayer)
+        {
+            try
+            {
+                Observer?.Invoke(damager, __state.Raw, taken);
+            }
+            catch (Exception ex)
+            {
+                instance?.monitor.LogOnce($"Combat lab hit observer failed: {ex}", LogLevel.Error);
+            }
+        }
         var lab = instance;
-        if (lab == null || __state.Health < 0)
+        if (lab == null || !__state.Record)
             return;
-        int taken = __state.Health - __instance.health;
         if (taken > 0)
-            lab.RecordHit(__instance, damager, __state.Raw, taken, blocked: false);
+            lab.RecordHit(__instance, damager!, __state.Raw, taken, blocked: false);
     }
 
     // ---------------------------------------------------------------- fight reports
