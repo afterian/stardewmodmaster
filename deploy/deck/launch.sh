@@ -191,5 +191,10 @@ else
   log "SMAPI not found in the game folder; the game will start without mods"
 fi
 [ ${#CMD[@]} -gt 0 ] || { log "no game command; add %command% to the launch options"; exit 1; }
-[ -n "$GAME" ] && cd "$GAME"
+if [ -n "$GAME" ]; then
+  cd "$GAME"
+  # The game's native libraries (Galaxy, Steam: online services and co-op) sit in the game folder.
+  # Make sure they're found even when the game is on the SD card or Steam's runtime changed the path.
+  export LD_LIBRARY_PATH="$GAME${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec "${CMD[@]}"
