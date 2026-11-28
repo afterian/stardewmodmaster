@@ -6,6 +6,7 @@
     { "name": "StardewFoodTime",    "repo": "afterian/stardewfoodtime",    "branch": "main", "project": "src/StardewFoodTime/StardewFoodTime.csproj" },
     { "name": "StardewFisherman",   "repo": "afterian/stardewfisherman",   "branch": "main", "project": "src/StardewFisherman/StardewFisherman.csproj" },
     { "name": "StardewMeow",        "repo": "afterian/stardewmeow",        "branch": "main", "project": "src/StardewMeow/StardewMeow.csproj" },
-    { "name": "StardewThaumaturge", "repo": "afterian/stardewthaumaturge", "branch": "main", "project": "src/StardewThaumaturge/StardewThaumaturge.csproj" }
+    { "name": "StardewThaumaturge", "repo": "afterian/stardewthaumaturge", "branch": "main", "project": "src/StardewThaumaturge/StardewThaumaturge.csproj" },
+    { "name": "StardewBaddies",     "repo": "afterian/stardewbaddies",     "branch": "main", "project": "src/StardewBaddies/StardewBaddies.csproj" }
   ]
 }
