@@ -42,6 +42,9 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | krobus-shop | Krobus's shop sells the Auto-Petter for 200,000g, buying one works, and turning the setting off takes it out |
 | skull-elevator | (launched sessions only) Walking into the Skull Cavern opens the elevator with stops down to 1000; pressing 1000 rides there; with the setting off nothing opens |
 | combat-lab | Monster and boss health dials scale max health (and the boss bar's); the damage dials scale a hit, 0% blocks it; a boss kill writes a fight report and a fight-log.csv line. Uses a real Mudmaw when Stardew Baddies is loaded, else a stand-in |
+| baddies-floor10 | (Stardew Baddies, throwaway save) `baddies_floor10` takes you to mine floor 10 with Mudmaw tagged as a boss, the floor's chest locked |
+| baddies-dodge | The fight bot (Dodger) fights Mudmaw at Relaxed, Normal and Souls: every attack's danger zone must be escapable by walking at your real speed, and the bot must win without being hit by a telegraphed attack |
+| baddies-hits | The Statue bot takes every attack: each attack's damage matches the boss file times one shared difficulty scale, and the same attack always does the same damage |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.
@@ -92,8 +95,16 @@ in it only works while Debug tools is on, so turning Debug tools off puts every 
   `smm_clear`, `smm_monsters`, `smm_boss_health <percent>`, `smm_fight`. Baddies' own: `baddies_floor10`,
   `baddies_spawn mudmaw`, `baddies_boss hp <n>`, `baddies_zones`.
 
+### Fight bot
+
+`Testing/FightBot.cs` plays a boss fight like a person: it walks at the player's real speed with the game's collisions
+and swings through the game's tool button. Styles: **Dodger** (walks out of every danger zone, swings only when the boss
+is open), **Statue** (never moves: takes every hit), **Average** (late reactions, missed swings; for kill times).
+It reads only Baddies' tags: `/ZoneTiles` (every tile the current attack hits), `/Beat` (windup, strike, recovery and
+ms left) and `/State`.
+
 Mod Master never references Baddies' code: it reads the tags Baddies puts on its monsters
-(`afterian.StardewBaddies/Boss`, `/State`, `/Attack`, `/MaxHealth`) and calls its console commands. If Baddies renames
+(`afterian.StardewBaddies/Boss`, `/State`, `/Attack`, `/MaxHealth`, `/ZoneTiles`, `/Beat`) and calls its console commands. If Baddies renames
 those, update `Testing/CombatLab.cs`.
 
 ## When something fails

@@ -33,7 +33,7 @@ public static class CombatDials
 public sealed record FightHit(double AtSeconds, string Source, int Raw, int Taken, bool Blocked);
 
 /// <summary>The numbers in a boss file (so a report can say what to write there).</summary>
-public sealed record BossFileValues(string File, int Health, int ContactDamage, IReadOnlyDictionary<string, int> AttackDamage);
+public sealed record BossFileValues(string File, int Health, int ContactDamage, IReadOnlyDictionary<string, int> AttackDamage, int MineLevel = 0, double WakeRangeTiles = 0);
 
 /// <summary>Everything one boss fight recorded, and the report built from it.</summary>
 public sealed class FightRecord
@@ -138,7 +138,8 @@ public static class BossFileReader
                 foreach (var a in list.EnumerateArray())
                     if (a.TryGetProperty("Id", out var id) && id.GetString() is { } name)
                         attacks[name] = Int(a, "Damage");
-            return new BossFileValues(fileName, Int(root, "Health"), Int(root, "ContactDamage"), attacks);
+            double wake = root.TryGetProperty("WakeRangeTiles", out var w) && w.TryGetDouble(out double wv) ? wv : 0;
+            return new BossFileValues(fileName, Int(root, "Health"), Int(root, "ContactDamage"), attacks, Int(root, "MineLevel"), wake);
         }
         catch (System.Text.Json.JsonException)
         {

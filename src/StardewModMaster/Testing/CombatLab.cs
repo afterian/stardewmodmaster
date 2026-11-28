@@ -63,6 +63,9 @@ internal sealed class CombatLab
     /// <summary>Where fight reports are appended (the play-tester points it elsewhere).</summary>
     public string CsvPath { get; set; }
 
+    /// <summary>The fight going on with this boss (null before its first hit either way).</summary>
+    public FightRecord? Current(Monster boss) => fights.TryGetValue(boss, out var f) ? f.Record : null;
+
     /// <summary>The last finished fight.</summary>
     public FightRecord? Last { get; private set; }
 
@@ -326,7 +329,8 @@ internal sealed class CombatLab
         return info?.GetType().GetProperty("DirectoryPath")?.GetValue(info) as string;
     }
 
-    private string? BaddiesDifficulty()
+    /// <summary>Stardew Baddies' difficulty from its config.json, or null.</summary>
+    public string? BaddiesDifficulty()
     {
         try
         {
@@ -343,7 +347,7 @@ internal sealed class CombatLab
         }
     }
 
-    private BossFileValues? BossFile(string bossId)
+    public BossFileValues? BossFile(string bossId)
     {
         try
         {

@@ -33,7 +33,7 @@ internal static class Scenarios
         new("skull-elevator", "Going into the Skull Cavern opens the elevator with stops to 1000+; a stop rides down; off opens nothing", SkullElevatorScenario, ThrowawayOnly: true),
         new("combat-lab", "Combat lab: health and damage dials scale monsters and hits, 0% blocks; a boss fight writes a report", CombatLabScenario),
         new("report", "The debug report has the pack, online status and log errors", Report),
-    };
+    }.Concat(BaddiesScenarios.All).ToList();
 
     /// <summary>Restores config values a scenario changed, so a console run leaves the player's settings as they were.</summary>
     private sealed class ConfigScope : IDisposable

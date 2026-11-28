@@ -7,6 +7,6 @@
     { "name": "StardewFisherman",   "repo": "afterian/stardewfisherman",   "branch": "main", "project": "src/StardewFisherman/StardewFisherman.csproj" },
     { "name": "StardewMeow",        "repo": "afterian/stardewmeow",        "branch": "main", "project": "src/StardewMeow/StardewMeow.csproj" },
     { "name": "StardewThaumaturge", "repo": "afterian/stardewthaumaturge", "branch": "main", "project": "src/StardewThaumaturge/StardewThaumaturge.csproj" },
-    { "name": "StardewBaddies",     "repo": "afterian/stardewbaddies",     "branch": "main", "project": "src/StardewBaddies/StardewBaddies.csproj", "selftest": "startup,pack,combat-lab", "selftestMinutes": 8 }
+    { "name": "StardewBaddies",     "repo": "afterian/stardewbaddies",     "branch": "main", "project": "src/StardewBaddies/StardewBaddies.csproj", "selftest": "startup,pack,combat-lab,baddies-floor10,baddies-dodge,baddies-hits", "selftestMinutes": 14 }
   ]
 }
