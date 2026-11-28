@@ -178,7 +178,9 @@ update_mod "$GAME"
 # game folder, like the game's own launcher does.
 CMD=("$@")
 [ -n "$GAME" ] && [ -f "$GAME/StardewModdingAPI" ] && [ ! -x "$GAME/StardewModdingAPI" ] && chmod +x "$GAME/StardewModdingAPI" 2>/dev/null
-if [ -n "$GAME" ] && [ -e "$GAME/StardewValley-original" ]; then
+# Check the file itself: Steam's "Verify integrity" puts the game's own StardewValley back
+# (and leaves StardewValley-original behind), which would start the game without mods.
+if [ -n "$GAME" ] && [ -f "$GAME/StardewValley" ] && grep -q "StardewModdingAPI" "$GAME/StardewValley" 2>/dev/null; then
   log "starting through SMAPI's game launcher"
 elif [ -n "$GAME" ] && [ -x "$GAME/StardewModdingAPI" ]; then
   for i in "${!CMD[@]}"; do
@@ -186,7 +188,7 @@ elif [ -n "$GAME" ] && [ -x "$GAME/StardewModdingAPI" ]; then
       */StardewValley|StardewValley) CMD[$i]="$GAME/StardewModdingAPI"; break ;;
     esac
   done
-  log "starting StardewModdingAPI directly (older SMAPI layout)"
+  log "starting StardewModdingAPI directly (SMAPI's game launcher isn't in place, e.g. after Verify integrity)"
 else
   log "SMAPI not found in the game folder; the game will start without mods"
 fi
