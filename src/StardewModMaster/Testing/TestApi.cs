@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewModMaster.Api;
+using StardewModMaster.Core;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace StardewModMaster.Testing;
+
+/// <summary>
+/// The test API one mod gets from <c>ModEntry.GetApi(IModInfo)</c>: it adds that mod's scenarios under its prefix
+/// and runs play-tests for it. Public members only, so SMAPI can map the mod's copy of the interface onto it.
+/// </summary>
+internal sealed class ModMasterTestApi : IModMasterTestApi
+{
+    private readonly IManifest caller;
+    private readonly ScenarioRegistry registry;
+    private readonly TestRunner runner;
+    private readonly IMonitor monitor;
+
+    public ModMasterTestApi(IManifest caller, ScenarioRegistry registry, TestRunner runner, IMonitor monitor)
+    {
+        this.caller = caller;
+        this.registry = registry;
+        this.runner = runner;
+        this.monitor = monitor;
+        Prefix = PlayTestIds.PrefixFor(caller.UniqueID);
+    }
+
+    public int ApiVersion => 1;
+
+    public string Prefix { get; }
+
+    public bool AddScenario(string id, string title, Func<IPlayTest, IEnumerable<object?>> run, bool launchedOnly = false, bool onlyWhenNamed = false)
+    {
+        if (run == null)
+        {
+            monitor.Log($"{caller.Name} tried to add play-test '{id}' without a scenario to run.", LogLevel.Error);
+            return false;
+        }
+        // Accept "meow:pet-cat" from Meow itself too.
+        if (id != null && id.StartsWith(Prefix + ":", StringComparison.OrdinalIgnoreCase))
+            id = id[(Prefix.Length + 1)..];
+        string? refused = registry.Add(caller.UniqueID, Prefix, id ?? "", title, c => run(new PlayTestAdapter(c)), launchedOnly, onlyWhenNamed);
+        if (refused != null)
+        {
+            monitor.Log($"{caller.Name}'s play-test wasn't added: {refused}", LogLevel.Error);
+            return false;
+        }
+        monitor.Log($"{caller.Name} added play-test {Prefix}:{id}.", LogLevel.Trace);
+        return true;
+    }
+
+    public void AddInputHandler(object handler)
+    {
+        if (handler.GetType().GetMethod("OnButtonPressed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic) == null)
+        {
+            monitor.Log($"{caller.Name}'s input handler {handler.GetType().Name} has no OnButtonPressed method; play-test presses won't reach it.", LogLevel.Error);
+            return;
+        }
+        registry.AddInputHandler(handler);
+    }
+
+    public void AddCoverage(string feature, string what, string[] scenarioIds) =>
+        registry.AddCoverage(caller.UniqueID, feature, what, (scenarioIds ?? Array.Empty<string>()).Select(Qualify).ToArray());
+
+    public string Run(string which = "", Action<string>? onDone = null, Action<string>? onEvent = null, string args = "")
+    {
+        var selector = ScenarioSelector.From(ScenarioSelector.Parse(string.IsNullOrWhiteSpace(which) ? Prefix + ":*" : which).Patterns.Select(Qualify));
+        return runner.StartFor(caller.Name, selector, PlayTestArgs.Parse(args), onDone, onEvent) ?? "";
+    }
+
+    public bool IsRunning => runner.Running;
+
+    public string LastResultJson => runner.LastResultJson;
+
+    public string[] ListScenarios() => registry.All.Select(s => s.Id).ToArray();
+
+    /// <summary>"pet-cat" -> "meow:pet-cat" when Meow has one by that name and Mod Master doesn't; "*" -> "meow:*".</summary>
+    private string Qualify(string id)
+    {
+        id = id.Trim().ToLowerInvariant();
+        if (id == "*")
+            return Prefix + ":*";
+        if (id.Contains(':') || registry.Find(id) != null)
+            return id;
+        return registry.Find(PlayTestIds.Full(Prefix, id)) != null ? PlayTestIds.Full(Prefix, id) : id;
+    }
+}
+
+/// <summary>A mod's view of the scenario context (<see cref="IPlayTest"/>) over Mod Master's own <see cref="TestContext"/>.</summary>
+internal sealed class PlayTestAdapter : IPlayTest
+{
+    private readonly TestContext c;
+
+    public PlayTestAdapter(TestContext context) => c = context;
+
+    public string Scenario => c.Scenario;
+    public bool Launched => c.Throwaway;
+    public bool Slow => c.Slow;
+    public string? Arg(string name) => c.Arg(name);
+
+    public void Step(string what) => c.Step(what);
+    public void Log(string line) => c.Log(line, LogLevel.Debug);
+    public bool Check(string name, bool passed, string detail = "") => c.Check(name, passed, detail ?? "");
+    public void Require(string name, bool passed, string detail = "") => c.Require(name, passed, detail ?? "");
+    public void Skip(string why) => c.Skip(why);
+    public void Metric(string name, double value, string unit = "") => c.Metric(name, value, unit ?? "");
+    public void Attach(string path) => c.Attach(path);
+    public string State() => c.State();
+
+    public object WaitTicks(int ticks) => Wait.Ticks(ticks);
+    public object WaitUntil(Func<bool> condition, string what, int timeoutTicks = 600) => Wait.Until(condition, what, timeoutTicks);
+    public object? Show(string caption) => c.Show(caption);
+
+    public GameLocation Location => c.Loc;
+    public Vector2 Tile(int dx, int dy) => c.T(dx, dy);
+    public void Reset() => c.Reset();
+    public void CloseMenu() => c.CloseMenu();
+    public void ClearBackpack() => c.ClearBackpack();
+    public void StandAt(Vector2 tile, int facing) => c.StandAt(tile, facing);
+    public void StandBeside(Vector2 tile) => c.StandBeside(tile);
+    public Item Hold(string qualifiedId, int count = 1) => c.Hold(qualifiedId, count);
+    public void HoldNothing() => c.HoldNothing();
+    public void Give(string qualifiedId, int count = 1) => c.Give(qualifiedId, count);
+    public int Carried(string qualifiedId) => c.Carried(qualifiedId);
+    public StardewValley.Object? Place(string qualifiedId, Vector2 tile) => c.Place(qualifiedId, tile);
+    public bool Break(Vector2 tile, Tool tool) => c.Break(tile, tool);
+    public bool Action(Vector2 tile, bool mouse = true) => c.Action(tile, mouse);
+    public bool Press(SButton button, Vector2 cursorTile, bool mouse = true) => c.Input.Press(button, cursorTile, mouse ? null : c.Player.GetGrabTile(), mouse);
+    public void Click(IClickableMenu menu, Rectangle at, bool right = false) => c.Click(menu, at, right);
+    public string LastMessage() => c.LastMessage();
+    public IEnumerable<object?> Visit(GameLocation location, Vector2 origin) => c.Visit(location, origin);
+    public IEnumerable<object?> GoHome() => c.GoHome();
+    public IEnumerable<object?> TimePasses(int tenMinutes = 1) => c.TimePasses(tenMinutes);
+}

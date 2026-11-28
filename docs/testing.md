@@ -5,6 +5,9 @@ scripted scenarios that play the mod like a player, through the real game and mo
 covers the game-independent logic; this covers the game side. It also has pack-wide debug tools for
 finding out why a mod, or the whole pack, misbehaves on a PC or a Steam Deck.
 
+**Other mods test themselves with it:** a mod adds its own scenarios through Mod Master's test API and runs them,
+getting each check and error back live. See [test-api.md](test-api.md).
+
 ## Run the play-tester
 
 **PC, one command:** double-click `deploy\selftest.bat`. It builds Mod Master, puts it in a separate Mods
@@ -14,7 +17,7 @@ report and quits **without saving**. Exit code 0 = all passed, 1 = something fai
 
 - `-Pack` adds every other mod of the pack from the `test-latest` release, so the run checks they all load
   and work together.
-- `-Only pack,online`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-Online` (check the connection even though the script, not Steam, starts the game), `-TimeoutMinutes 6`.
+- `-Only pack,online` (another mod's own: `-Only meow:*`), `-TestArgs "cats=3"`, `-Save <save folder>`, `-Slow` (screenshots in `selftest\shots`), `-Online` (check the connection even though the script, not Steam, starts the game), `-TimeoutMinutes 6`.
 - `-Watcher on` makes the PC build watcher play-test each new build (a `pc-selftest` tick or cross on GitHub).
 
 **In a game you're playing (PC or Deck):** turn on **Debug tools** in the Mod Master settings (F8 or both
