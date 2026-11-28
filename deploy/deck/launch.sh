@@ -200,7 +200,37 @@ if [ -n "$GAME" ]; then
   export LD_LIBRARY_PATH="$GAME${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 log "command: ${CMD[*]}"
-# Co-op needs the game's Galaxy libraries; note whether they're there and load their dependencies.
+# Co-op needs the game's Galaxy libraries. They're marked as needing an executable stack, which
+# newer glibc (SteamOS 3.7+) refuses to load into a running game ("cannot enable executable stack
+# as shared object requires"), so Co-op hangs on "Connecting to online services". They don't really
+# need one: clear the mark (like "execstack -c"). Done every launch, since Verify integrity undoes it.
+fix_execstack() {
+  clean python3 - "$@" <<'ELFPY' 2>&1
+import struct, sys
+for path in sys.argv[1:]:
+    try:
+        with open(path, "r+b") as f:
+            h = f.read(64)
+            if len(h) < 64 or h[:4] != b"\x7fELF" or h[4] != 2 or h[5] != 1:
+                continue  # only 64-bit little-endian ELF
+            phoff, = struct.unpack_from("<Q", h, 0x20)
+            phentsize, phnum = struct.unpack_from("<HH", h, 0x36)
+            for i in range(phnum):
+                off = phoff + i * phentsize
+                f.seek(off)
+                ptype, pflags = struct.unpack("<II", f.read(8))
+                if ptype == 0x6474E551 and pflags & 1:  # PT_GNU_STACK with PF_X
+                    f.seek(off + 4)
+                    f.write(struct.pack("<I", pflags & ~1))
+                    print("cleared the executable-stack mark on " + path.rsplit("/", 1)[-1])
+    except OSError as e:
+        print("couldn't fix %s: %s" % (path, e))
+ELFPY
+}
+if [ -n "$GAME" ]; then
+  while IFS= read -r line; do [ -n "$line" ] && log "$line"; done < <(fix_execstack "$GAME"/libGalaxy*.so)
+fi
+# Note whether the Galaxy libraries are there and their dependencies load.
 if [ -n "$GAME" ]; then
   for f in libGalaxy64.so libGalaxyCSharpGlue.so; do
     if [ -f "$GAME/$f" ]; then
