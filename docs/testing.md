@@ -41,6 +41,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | morning-farm | On the real farm (launched sessions only, never saved): every animal petted, every pet bowl full, every fence whole |
 | krobus-shop | Krobus's shop sells the Auto-Petter for 200,000g, buying one works, and turning the setting off takes it out |
 | skull-elevator | (launched sessions only) Walking into the Skull Cavern opens the elevator with stops down to 1000; pressing 1000 rides there; with the setting off nothing opens |
+| combat-lab | Monster and boss health dials scale max health (and the boss bar's); the damage dials scale a hit, 0% blocks it; a boss kill writes a fight report and a fight-log.csv line. Uses a real Mudmaw when Stardew Baddies is loaded, else a stand-in |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.
@@ -52,6 +53,32 @@ Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting
   warnings in the SMAPI log. On a Deck: Desktop Mode > Dolphin > the game's `Mods/StardewModMaster` folder.
 - Console: `smm_report`, `smm_mods`, `smm_online` (is co-op connected?), `smm_errors [all] [mod name]`,
   `smm_give <qualified id> [count]` (needs Debug tools).
+
+## Combat lab (tuning Stardew Baddies)
+
+Turn on **Debug tools** (F8 or both thumbsticks): the settings menu then shows a **Combat lab** section. Everything
+in it only works while Debug tools is on, so turning Debug tools off puts every monster back to normal.
+
+- **Dials** (arrows move 10% a click): *Boss health*, *Boss damage to you*, *Monster health*, *Monster damage to you*.
+  Bosses are the monsters Stardew Baddies tags as bosses; "monsters" is everything else (vanilla, elites, a boss's
+  adds). Health dials apply to live monsters straight away and keep their health fraction. Damage at 0% means no damage,
+  but the hit still counts in the fight report.
+- **Show monster health:** health numbers over every monster; over a boss also its state, attack and stagger.
+- **Fight reports:** when a boss dies (or you leave or faint) you get a summary on screen and in the SMAPI console, and a
+  line in `Mods/StardewModMaster/fight-log.csv`: time, damage dealt (per hit, per second), every hit taken by attack,
+  the difficulty and dials, and which numbers to write in the boss file to make your dials the default, e.g.
+  `in assets/bosses/mudmaw.json: Health 225 -> 158; belly-flop Damage 20 -> 10`.
+- **Buttons:** Fight the floor 10 boss (heals you, resets Mudmaw, warps there), Spawn a boss next to me, Boss to half
+  health (its second phase), Heal me, Spawn 3 slimes, Clear monsters here, Danger zone labels on/off, Show the last
+  fight report. The boss buttons run Stardew Baddies' own console commands, so they need Baddies installed.
+- **Console:** `smm_combat` (show), `smm_combat boss-hp 70`, `boss-dmg 50`, `hp 200`, `dmg 0`, `god`, `reset`;
+  `smm_heal`, `smm_mine <level>`, `smm_spawn <kind> [count]` (slime, bat, bug, crab, golem, skeleton, brute, ...),
+  `smm_clear`, `smm_monsters`, `smm_boss_health <percent>`, `smm_fight`. Baddies' own: `baddies_floor10`,
+  `baddies_spawn mudmaw`, `baddies_boss hp <n>`, `baddies_zones`.
+
+Mod Master never references Baddies' code: it reads the tags Baddies puts on its monsters
+(`afterian.StardewBaddies/Boss`, `/State`, `/Attack`, `/MaxHealth`) and calls its console commands. If Baddies renames
+those, update `Testing/CombatLab.cs`.
 
 ## When something fails
 

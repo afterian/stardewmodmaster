@@ -1,0 +1,153 @@
+using StardewModMaster.Core;
+
+namespace StardewModMaster.Tests;
+
+public class CombatDialsTests
+{
+    [Theory]
+    [InlineData(225, 100, 225)]
+    [InlineData(225, 50, 113)]
+    [InlineData(225, 10, 23)]
+    [InlineData(24, 500, 120)]
+    [InlineData(1, 10, 1)]
+    public void ScaledMaxIsAPercentOfTheBase(int baseMax, int percent, int expected) =>
+        Assert.Equal(expected, CombatDials.ScaledMax(baseMax, percent));
+
+    [Fact]
+    public void RescaleKeepsTheHealthFractionAndNeverKills()
+    {
+        Assert.Equal(50, CombatDials.Rescaled(100, 200, 100));   // half stays half
+        Assert.Equal(400, CombatDials.Rescaled(200, 200, 400));  // full stays full
+        Assert.Equal(1, CombatDials.Rescaled(1, 1000, 10));      // never 0
+        Assert.Equal(10, CombatDials.Rescaled(50, 10, 10));      // never above max
+    }
+
+    [Theory]
+    [InlineData(20, 100, 20)]
+    [InlineData(20, 50, 10)]
+    [InlineData(20, 300, 60)]
+    [InlineData(1, 10, 1)]   // a hit stays at least 1
+    [InlineData(20, 0, 0)]   // 0% = no damage
+    [InlineData(0, 200, 0)]
+    public void ScaledDamage(int damage, int percent, int expected) =>
+        Assert.Equal(expected, CombatDials.ScaledDamage(damage, percent));
+
+    [Fact]
+    public void PercentArrowsStepByTenAndSnap()
+    {
+        var s = SettingsCatalog.Get(nameof(ModConfig.BossHealthPercent));
+        Assert.Equal(10, s.Step);
+        Assert.Equal(110, s.Stepped(100, 1));
+        Assert.Equal(90, s.Stepped(100, -1));
+        Assert.Equal(110, s.Stepped(105, 1));
+        Assert.Equal(100, s.Stepped(105, -1));
+        Assert.Equal(s.Min, s.Stepped(s.Min, -1));
+        Assert.Equal(s.Max, s.Stepped(s.Max, 1));
+        Assert.Equal("100%", s.Display(new ModConfig()));
+
+        var dmg = SettingsCatalog.Get(nameof(ModConfig.BossDamagePercent));
+        Assert.Equal("No damage", dmg.DisplayNumber(0));
+        Assert.Equal(0, dmg.Stepped(10, -1));
+
+        var speed = SettingsCatalog.Get(nameof(ModConfig.SpeedBonus));
+        Assert.Equal(3, speed.Stepped(2, 1));
+        Assert.Equal("Off", speed.DisplayNumber(0));
+    }
+
+    [Fact]
+    public void CombatLabSettingsAreDebugOnlyAndDefaultToNoChange()
+    {
+        var d = new ModConfig();
+        var lab = SettingsCatalog.All.Where(s => s.DebugOnly).ToList();
+        Assert.Equal(6, lab.Count);
+        Assert.All(lab.Where(s => s.Kind == SettingKind.Number), s => Assert.Equal(100, s.GetNumber(d)));
+        Assert.DoesNotContain(SettingsCatalog.All, s => s.DebugOnly && s.Id == nameof(ModConfig.DebugTools));
+    }
+}
+
+public class FightRecordTests
+{
+    private const string Mudmaw = """
+        {
+          // Mudmaw, the floor 10 tutorial boss.
+          "Id": "Mudmaw",
+          "Health": 225,
+          "ContactDamage": 6,
+          "Attacks": [
+            { "Id": "belly-flop", "Damage": 20, "Zone": { "Shape": "Circle" } },
+            { "Id": "mud-spit", "Damage": 10 },
+          ],
+          "Phases": [ { "Roar": { "Id": "phase-roar", "Damage": 0 } } ]
+        }
+        """;
+
+    [Fact]
+    public void ReadsABossFileWithComments()
+    {
+        Assert.Equal("Mudmaw", BossFileReader.IdOf(Mudmaw));
+        var f = BossFileReader.Read("assets/bosses/mudmaw.json", Mudmaw)!;
+        Assert.Equal(225, f.Health);
+        Assert.Equal(6, f.ContactDamage);
+        Assert.Equal(20, f.AttackDamage["belly-flop"]);
+        Assert.Equal(10, f.AttackDamage["mud-spit"]);
+        Assert.Null(BossFileReader.Read("x.json", "{ not json"));
+    }
+
+    private static FightRecord Sample()
+    {
+        var r = new FightRecord
+        {
+            BossId = "Mudmaw", BossName = "Mudmaw, the Bog Slime", Location = "UndergroundMine10", Difficulty = "Relaxed",
+            BossHealthPercent = 70, BossDamagePercent = 50, PlayerMaxHealth = 100, Weapon = "Rusty Sword",
+            BossMaxHealth = 126, Seconds = 92.4, DamageDealt = 126, HitsLanded = 21, Result = "Defeated",
+            File = BossFileReader.Read("assets/bosses/mudmaw.json", Mudmaw),
+        };
+        r.Hits.Add(new FightHit(10, "belly-flop", 8, 8, false));
+        r.Hits.Add(new FightHit(30, "belly-flop", 8, 7, false));
+        r.Hits.Add(new FightHit(40, "mud-spit", 4, 4, false));
+        r.Hits.Add(new FightHit(50, "adds (Green Slime)", 5, 0, true));
+        return r;
+    }
+
+    [Fact]
+    public void ReportSaysWhatHappened()
+    {
+        var r = Sample();
+        Assert.Equal(19, r.DamageTaken);
+        Assert.Equal("Mudmaw, the Bog Slime: Defeated in 1:32. You dealt 126, took 19 in 4 hit(s).", r.Headline());
+        var lines = r.Lines();
+        Assert.Contains(lines, l => l.Contains("belly-flop 2x (15)") && l.Contains("mud-spit 1x (4)") && l.Contains("adds (Green Slime) 1x (5 blocked)"));
+        Assert.Contains(lines, l => l.Contains("Difficulty Relaxed") && l.Contains("boss health 70%"));
+    }
+
+    [Fact]
+    public void ReportSaysWhichBossFileValuesTheDialsAddUpTo()
+    {
+        string bake = Sample().Lines().Last();
+        Assert.StartsWith("To make these dials the default, in assets/bosses/mudmaw.json:", bake);
+        Assert.Contains("Health 225 -> 158", bake);
+        Assert.Contains("ContactDamage 6 -> 3", bake);
+        Assert.Contains("belly-flop Damage 20 -> 10", bake);
+        Assert.Contains("mud-spit Damage 10 -> 5", bake);
+
+        var plain = Sample();
+        var at100 = new FightRecord { BossName = "X", File = plain.File };
+        Assert.DoesNotContain(at100.Lines(), l => l.StartsWith("To make"));
+    }
+
+    [Fact]
+    public void CsvLineMatchesTheHeaderAndQuotesCommas()
+    {
+        string line = Sample().CsvLine(new DateTime(2026, 11, 28, 20, 15, 0));
+        Assert.StartsWith("2026-11-28 20:15:00,\"Mudmaw, the Bog Slime\",UndergroundMine10,Defeated,92.4,Relaxed,70,50,", line);
+        // Same number of columns as the header once quoted cells are taken into account.
+        int columns = 0;
+        bool quoted = false;
+        foreach (char ch in line)
+        {
+            if (ch == '"') quoted = !quoted;
+            else if (ch == ',' && !quoted) columns++;
+        }
+        Assert.Equal(FightRecord.CsvHeader.Count(ch => ch == ','), columns);
+    }
+}

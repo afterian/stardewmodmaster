@@ -9,9 +9,10 @@ public sealed class SettingDef
     private readonly Action<ModConfig, object> set;
 
     private SettingDef(string id, string section, string name, string tooltip, SettingKind kind, int min, int max,
-        Func<ModConfig, object> get, Action<ModConfig, object> set)
+        Func<ModConfig, object> get, Action<ModConfig, object> set, int step = 1, string suffix = "", string zeroText = "Off")
     {
         Id = id; Section = section; Name = name; Tooltip = tooltip; Kind = kind; Min = min; Max = max;
+        Step = step; Suffix = suffix; ZeroText = zeroText;
         this.get = get; this.set = set;
     }
 
@@ -23,6 +24,25 @@ public sealed class SettingDef
     public SettingKind Kind { get; }
     public int Min { get; }
     public int Max { get; }
+
+    /// <summary>How much one arrow click changes a number.</summary>
+    public int Step { get; }
+
+    /// <summary>Shown after a number, e.g. "%".</summary>
+    public string Suffix { get; }
+
+    /// <summary>Shown instead of 0 when 0 is allowed.</summary>
+    public string ZeroText { get; }
+
+    /// <summary>Only shown in the built-in menu while Debug tools is on (the Combat lab).</summary>
+    public bool DebugOnly => Section == SettingsCatalog.CombatLab;
+
+    /// <summary>The value one arrow click away (delta -1 or +1), snapped to the step and kept in range.</summary>
+    public int Stepped(int value, int delta)
+    {
+        int next = delta > 0 ? (value / Step + 1) * Step : ((value + Step - 1) / Step - 1) * Step;
+        return Math.Clamp(next, Min, Max);
+    }
 
     public bool GetToggle(ModConfig c) => (bool)get(c);
     public void SetToggle(ModConfig c, bool v) => set(c, v);
@@ -36,15 +56,20 @@ public sealed class SettingDef
     public string Display(ModConfig c) => Kind switch
     {
         SettingKind.Toggle => GetToggle(c) ? "On" : "Off",
-        SettingKind.Number => GetNumber(c) == 0 && Min == 0 ? "Off" : GetNumber(c).ToString(),
+        SettingKind.Number => DisplayNumber(GetNumber(c)),
         _ => GetText(c),
     };
+
+    public string DisplayNumber(int v) => v == 0 && Min == 0 ? ZeroText : v + Suffix;
 
     internal static SettingDef Toggle(string id, string section, string name, string tooltip, Func<ModConfig, bool> get, Action<ModConfig, bool> set)
         => new(id, section, name, tooltip, SettingKind.Toggle, 0, 1, c => get(c), (c, v) => set(c, (bool)v));
 
     internal static SettingDef Number(string id, string section, string name, string tooltip, int min, int max, Func<ModConfig, int> get, Action<ModConfig, int> set)
         => new(id, section, name, tooltip, SettingKind.Number, min, max, c => get(c), (c, v) => set(c, (int)v));
+
+    internal static SettingDef Percent(string id, string section, string name, string tooltip, int min, int max, string zeroText, Func<ModConfig, int> get, Action<ModConfig, int> set)
+        => new(id, section, name, tooltip, SettingKind.Number, min, max, c => get(c), (c, v) => set(c, (int)v), step: 10, suffix: "%", zeroText: zeroText);
 
     internal static SettingDef Keybind(string id, string section, string name, string tooltip, Func<ModConfig, string> get, Action<ModConfig, string> set)
         => new(id, section, name, tooltip, SettingKind.Keybind, 0, 0, c => get(c), (c, v) => set(c, (string)v));
@@ -61,6 +86,7 @@ public static class SettingsCatalog
     public const string Player = "Player";
     public const string Shops = "Shops";
     public const string Debug = "Debug";
+    public const string CombatLab = "Combat lab (play-testing, needs Debug tools)";
 
     public static IReadOnlyList<SettingDef> All { get; } = new[]
     {
@@ -98,6 +124,25 @@ public static class SettingsCatalog
         SettingDef.Toggle(nameof(ModConfig.DebugTools), Debug, "Debug tools",
             "Shows buttons here to check the mod pack, write a debug report and run the play-tester, and turns on the smm_give cheat.",
             c => c.DebugTools, (c, v) => c.DebugTools = v),
+
+        SettingDef.Percent(nameof(ModConfig.BossHealthPercent), CombatLab, "Boss health",
+            "Health of Stardew Baddies bosses, in percent of what the boss file gives them. Applies to live bosses too. Only while Debug tools is on.",
+            10, 500, "Off", c => c.BossHealthPercent, (c, v) => c.BossHealthPercent = v),
+        SettingDef.Percent(nameof(ModConfig.BossDamagePercent), CombatLab, "Boss damage to you",
+            "Damage bosses deal you, in percent. 0 = no damage (hits are still counted in the fight report). Only while Debug tools is on.",
+            0, 500, "No damage", c => c.BossDamagePercent, (c, v) => c.BossDamagePercent = v),
+        SettingDef.Percent(nameof(ModConfig.MonsterHealthPercent), CombatLab, "Monster health",
+            "Health of every other monster: vanilla ones, elites and a boss's adds, in percent. Only while Debug tools is on.",
+            10, 500, "Off", c => c.MonsterHealthPercent, (c, v) => c.MonsterHealthPercent = v),
+        SettingDef.Percent(nameof(ModConfig.MonsterDamagePercent), CombatLab, "Monster damage to you",
+            "Damage every other monster deals you, in percent. 0 = no damage. Only while Debug tools is on.",
+            0, 500, "No damage", c => c.MonsterDamagePercent, (c, v) => c.MonsterDamagePercent = v),
+        SettingDef.Toggle(nameof(ModConfig.ShowMonsterHealth), CombatLab, "Show monster health",
+            "Health numbers over every monster; over a boss also what it's doing (asleep, attack name, staggered). Only while Debug tools is on.",
+            c => c.ShowMonsterHealth, (c, v) => c.ShowMonsterHealth = v),
+        SettingDef.Toggle(nameof(ModConfig.FightReports), CombatLab, "Fight reports",
+            "After each boss fight: time, damage dealt and taken, every hit by attack, and the boss file values your dials add up to. Shown on screen and saved to fight-log.csv in the Mod Master folder.",
+            c => c.FightReports, (c, v) => c.FightReports = v),
     };
 
     public static SettingDef Get(string id) => All.First(s => s.Id == id);

@@ -40,6 +40,26 @@ public sealed class ModConfig
     /// </summary>
     public bool DebugTools { get; set; } = false;
 
+    // ---- Combat lab: play-test dials for combat mods (Stardew Baddies). They only work while Debug tools is on. ----
+
+    /// <summary>Boss health, in percent of what the boss mod gives it (Stardew Baddies bosses).</summary>
+    public int BossHealthPercent { get; set; } = 100;
+
+    /// <summary>Damage bosses deal to you, in percent. 0 = they can't hurt you.</summary>
+    public int BossDamagePercent { get; set; } = 100;
+
+    /// <summary>Health of every other monster (vanilla monsters, elites, a boss's adds), in percent.</summary>
+    public int MonsterHealthPercent { get; set; } = 100;
+
+    /// <summary>Damage every other monster deals to you, in percent. 0 = they can't hurt you.</summary>
+    public int MonsterDamagePercent { get; set; } = 100;
+
+    /// <summary>Health numbers over every monster, and a boss's state and attack.</summary>
+    public bool ShowMonsterHealth { get; set; } = false;
+
+    /// <summary>After each boss fight: a summary on screen and a line in fight-log.csv.</summary>
+    public bool FightReports { get; set; } = true;
+
     /// <summary>Puts every value back inside its allowed range (a hand-edited config.json can hold anything).</summary>
     public bool Normalize()
     {
