@@ -2,3 +2,6 @@
 *.sh text eol=lf
 *.png binary
 *.zip binary
+
+# The Windows player setup is stored with CRLF as it is, so a raw download from GitHub runs right in cmd.
+deploy/windows/Install-Stardew-ModMaster.bat -text
