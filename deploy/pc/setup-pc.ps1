@@ -21,6 +21,8 @@ function Refresh-Path    { $env:Path = [Environment]::GetEnvironmentVariable("Pa
 function Has($cmd)       { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 
 Write-Host "Stardew Mod Master - PC setup" -ForegroundColor White
+Write-Host "This makes this PC the build PC that publishes the mods for the Steam Decks. Only one PC needs it."
+Write-Host "Just want to play on this PC? Close this window and follow the player install guide instead."
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 
 # ---------------------------------------------------------------- 1. tools
@@ -92,6 +94,11 @@ if (-not $game) {
   $game = (Read-Host "  Game folder").Trim('"', ' ')
   if (-not (Test-Path (Join-Path $game "Stardew Valley.dll"))) { Fail "That folder doesn't contain 'Stardew Valley.dll'." }
 }
+# The build needs SMAPI in the game folder (the mod is built against it).
+if (-not (Test-Path (Join-Path $game "StardewModdingAPI.dll"))) {
+  Fail ("SMAPI isn't installed in $game yet, and the build needs it. Get the installer from https://smapi.io " +
+        "(big green button), unzip it, run 'install on Windows.bat', pick this game folder, then run this setup again.")
+}
 @{ Repo = $Repo; Branch = $Branch; GamePath = $game } | ConvertTo-Json | Set-Content (Join-Path $Dir "settings.json")
 Ok "Game: $game"
 
@@ -127,7 +134,7 @@ Remove-Item (Join-Path $Dir "last-built.txt") -ErrorAction SilentlyContinue
 $built = ($LASTEXITCODE -eq 0)
 if ($built) { Set-Content (Join-Path $Dir "last-built.txt") (git -C $Work rev-parse HEAD) }
 Start-ScheduledTask -TaskName $TaskName
-if (-not $built) { Fail "The first build failed. The log is at $env:TEMP\StardewModMaster-build.log (and on the GitHub release)." }
+if (-not $built) { Fail "The first build failed (the errors are above). The full log is at $env:TEMP\StardewModMaster-build.log." }
 
 Write-Host ""
 Write-Host "PC setup done. New commits on main now reach the Decks by themselves while you're signed in." -ForegroundColor Green

@@ -55,8 +55,15 @@ try {
 $short = $sha.Substring(0, 7)
 $when = [DateTime]::UtcNow.ToString("yyyy-MM-dd HH:mm") + " UTC"
 if (-not $ok) {
-  Set-CommitStatus $statusRepo $sha "failure" "PC build failed ($version). See the local build log."
+  # Show the errors on screen and put the first one in the commit status, so a screenshot
+  # or 'gh api .../commits/<sha>/status' tells Claude what broke without the log file.
+  $errors = @(Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match ': error |error MSB|error NU|error :' } |
+              ForEach-Object { ($_ -replace '\s*\[[^\]]*\.csproj\]\s*$', '').Trim() } | Select-Object -Unique)
+  $first = if ($errors.Count -gt 0) { $errors[0] -replace '^.*?: error ', 'error ' } else { "see the local build log" }
+  Set-CommitStatus $statusRepo $sha "failure" "PC build failed ($version): $first"
   Write-Host "Build FAILED for $short. Log: $log" -ForegroundColor Red
+  if ($errors.Count -gt 0) { $errors | Select-Object -First 8 | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow } }
+  else { Get-Content $log -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow } }
   exit 1
 }
 $zip = Get-ChildItem $out -Filter *.zip | Select-Object -First 1
