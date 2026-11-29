@@ -19,7 +19,7 @@ namespace StardewModMaster.Testing;
 /// tools and menus, and the mod's own handlers. Ported from Stardew Energistics' play-tester and
 /// kept mod-neutral, so any tweak (or a pack mod moved in here) can use it.
 /// </summary>
-internal sealed class TestContext
+internal sealed partial class TestContext
 {
     public const string LocationName = "afterian.StardewModMaster_SelfTest";
     public const int AreaWidth = 10;
@@ -202,6 +202,7 @@ internal sealed class TestContext
     public void RestoreAfterScenario()
     {
         screenshotCount = 0;
+        ClearRenders();
         if (dialsBefore == null)
             return;
         S.Config.CopyFrom(dialsBefore);

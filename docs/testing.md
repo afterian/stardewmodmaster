@@ -53,6 +53,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | baddies-kill | The Average bot fights Mudmaw at real health with a Rusty Sword (logs the kill time; warns past 4 min): the second phase starts near half health with its roar and adds; the kill says Defeated, frees the chest, drops Mudmaw's core; it stays beaten the same day and is back the next day (BossRespawn Daily) |
 | report | The debug report names the versions, how the game was started, online status, the pack and logged errors |
 | test-api | The test API's version 2 members as another mod sees them: dials set and put back, a screenshot saved on a normal run, the fight bot's styles (an unknown one is an error); launched sessions: a new day moves the date, delivers tomorrow's mail, runs DayStarted once and writes no save |
+| render-api | The render API (test API version 3) as another mod sees it: an offscreen render has the right pixels, bounds and colours and puts the game's render target, viewport and batch back (also when the draw code throws or ends the batch itself); a world render follows the viewport; a menu renders cropped, without the dimming or cursor, and isn't opened; whole-screen, UI-layer and 3-frame captures are the right size; pictures compare, save, load and match a baseline |
 
 Every setting must have a scenario: `dotnet test` fails if a `ModConfig` setting has no `PlayTestCoverage` entry.
 

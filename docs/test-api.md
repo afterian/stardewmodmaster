@@ -167,6 +167,103 @@ Fight JSON:
 `result` is empty while the fight goes, then `Defeated`, `Fainted`, `Left the fight` or `Gone` (the boss vanished). `raw` is the hit before the damage dial,
 `taken` what the player lost.
 
+## API version 3: rendering (see what your mod draws)
+
+Check `tests.ApiVersion >= 3` before using these, and copy the new `IModMasterTestApi.cs` in (it adds `IRenderImage`
+and `IRenderDiff`, and `using Microsoft.Xna.Framework.Graphics;`). Everything runs the game's real draw code: your
+mod's draw methods, the game's sprites and menus, through `Game1.spriteBatch`. You get the pixels back to check in
+code, and every picture can be saved into the run's files for a person (or Claude) to look at.
+
+Two ways to get pixels:
+
+- **Offscreen renders** (`Render`, `RenderWorld`, `RenderMenu`): no wait, nothing on screen changes. Only what you
+  draw is in the picture, on a clear (or chosen) background, so checks are exact and baselines don't change with the
+  weather or where the player stands. Best for one effect, sprite or menu.
+- **Screen captures** (`Capture`, `CaptureFrames`): the next frame(s) as the player sees them, with the map, lighting,
+  HUD and every mod. Yield them. Best for "does it look right in the game" and for effects that play out over time.
+
+| Member | What it does | Example |
+|---|---|---|
+| `IRenderImage Render(int width, int height, Action<SpriteBatch> draw, Color background = default)` | Runs your draw code now into an offscreen picture, with the game's SpriteBatch already begun the way the game begins it (deferred, alpha blend, point clamp). 0, 0 is the top-left. Your code may `End()` and `Begin()` again. Render target, viewport and batch are put back even if your code throws (the exception reaches your scenario). Up to 4096 x 4096. | `var icon = t.Render(64, 64, b => myItem.drawInMenu(b, Vector2.Zero, 1f));` |
+| `IRenderImage RenderWorld(Rectangle worldArea, Action<SpriteBatch> draw, Color background = default)` | Same, with `Game1.viewport` moved onto `worldArea` (world pixels, 64 a tile), so anything that draws at a world position through `Game1.GlobalToLocal` lands in the picture: TemporaryAnimatedSprites, projectiles, monsters, your effects. No map or HUD. One world pixel is one picture pixel. | `var fx = t.RenderWorld(new Rectangle(x * 64, y * 64, 192, 192), b => sprite.draw(b));` |
+| `IRenderImage RenderMenu(IClickableMenu menu, Color background = default)` | The menu's own `draw` in UI mode (the player's UI scale), cropped to what it drew; the background dimming and the mouse cursor are left out. The menu doesn't need to be open (and isn't opened). | `var shop = t.RenderMenu(new MyShopMenu(stock));` |
+| `object Capture(string name, Rectangle area = default, string layer = "all")` | The next frame the game draws, kept as `name`. `area`: window pixels to keep (default the whole window). `layer`: `"all"`, `"world"` (no HUD or menus) or `"ui"` (only HUD and menus, transparent elsewhere). Saved as `capture-<name>.png` in the run's files. Yield it. | `yield return t.Capture("boss", t.ScreenArea(boss.Tile - new Vector2(1, 2), 3, 3));` |
+| `object CaptureFrames(string name, int frames, int everyTicks = 1, Rectangle area = default, string layer = "all")` | Up to 120 frames, one every `everyTicks` ticks; saved side by side (a grid) in `capture-<name>.png`. Full-window frames take a lot of memory: name an area for more than a few. Yield it. | `yield return t.CaptureFrames("slam", 30, 2, t.ScreenArea(boss.Tile, 4, 4));` |
+| `IRenderImage? Captured(string name, int frame = 0)` / `int CapturedFrames(string name)` | Read back what this scenario captured (null / 0 if nothing). | `var peak = t.Captured("slam", 12);` |
+| `Rectangle ScreenArea(Vector2 tile, int widthTiles = 1, int heightTiles = 1)` | Tiles in window pixels now (viewport and zoom applied), for a capture's area. | `t.ScreenArea(t.Tile(3, 2), 2, 2)` |
+| `Rectangle UiArea(Rectangle uiArea)` | UI coordinates (a menu's `xPositionOnScreen`, `width`, ...) in window pixels (UI scale applied). | `t.UiArea(new Rectangle(menu.xPositionOnScreen, menu.yPositionOnScreen, menu.width, menu.height))` |
+| `IRenderImage? LoadImage(string path)` | Reads a PNG, relative to your mod's folder (or a full path). Null and a log line if it's missing or unreadable. | `var expected = t.LoadImage("baselines/icon.png");` |
+| `bool MatchesBaseline(IRenderImage image, string baseline, double maxChangedPercent = 0, int tolerance = 8)` | A check, "looks like `<baseline>`": same size, and at most `maxChangedPercent` % of pixels differ by more than `tolerance` (0-255) in a channel. Saves `<name>.actual.png`; on a mismatch also `<name>.expected.png` and `<name>.diff.png` (changes in magenta). Adds a metric "changed from `<baseline>`" in %. | `t.MatchesBaseline(icon, "baselines/icon.png");` |
+
+`IRenderImage` (each picture): `Name`, `Width`, `Height`, `GetPixel(x, y)` (transparent outside), `GetPixels()` (row by
+row), `Bounds(background, tolerance)` (the box around what was drawn), `Count(color, tolerance)`,
+`Coverage(background, tolerance)` (percent drawn), `Average(background, tolerance)` (average colour of what was drawn),
+`DistinctColors()`, `Crop(area)`, `Resize(width, height)` (no smoothing), `Beside(other, gap)` (a strip),
+`Compare(expected, tolerance)` and `Save(caption)` (a PNG in `files/<scenario>/`, listed in the result; returns its path).
+
+`IRenderDiff` (from `Compare`): `SameSize`, `ChangedPixels`, `ChangedPercent`, `MaxDelta`, `ChangedArea`, `Summary`
+("12 of 4096 pixels changed (0.293%), in 4x3 at (10, 22); biggest change 255/255, mean 0.7") and `Save(caption)`.
+
+Colours are as the game's render targets hold them: alpha is premultiplied (half-transparent red is `(128, 0, 0, 128)`),
+and captures are fully opaque. `tolerance` is the most any one channel may differ, so `Count(Color.Red, 8)` also counts
+`(250, 4, 0)`. `default` for a background means transparent.
+
+### Example: check an effect and a menu
+
+```csharp
+private IEnumerable<object?> SparkleLooksRight(IPlayTest t)
+{
+    if (tests.ApiVersion < 3) { t.Skip("needs Mod Master's render API (version 3)"); yield break; }
+
+    t.Step("draw the sparkle at its brightest frame, alone");
+    var at = t.Tile(3, 2) * 64;
+    var sparkle = new Sparkle(at) { Frame = 4 };          // your mod's own effect class
+    var pic = t.RenderWorld(new Rectangle((int)at.X - 64, (int)at.Y - 64, 192, 192), b => sparkle.Draw(b));
+    t.Check("the sparkle is drawn around its tile", pic.Bounds().Contains(new Rectangle(64, 64, 64, 64)), pic.Bounds().ToString());
+    t.Check("it's mostly gold", pic.Count(new Color(255, 215, 0), 40) > pic.Count(Color.White, 40), pic.Average().ToString());
+    t.MatchesBaseline(pic, "baselines/sparkle-frame4.png", maxChangedPercent: 0.5);
+
+    t.Step("watch it play in the game");
+    var area = t.ScreenArea(t.Tile(2, 1), 3, 3);
+    yield return t.Capture("before", area);
+    sparkle.Spawn(t.Location);
+    yield return t.CaptureFrames("sparkle", 20, everyTicks: 3, area: area);
+    var before = t.Captured("before")!;
+    t.Check("it shows while it plays", t.Captured("sparkle", 6)!.Compare(before).ChangedPixels > 0);
+    t.Check("it's gone by the end", t.Captured("sparkle", 19)!.Compare(before, 16).ChangedPercent < 1);
+
+    t.Step("the shop menu");
+    var shop = t.RenderMenu(new SparkleShopMenu());
+    shop.Save("sparkle shop");                          // look at it in the run's files
+    t.MatchesBaseline(shop, "baselines/sparkle-shop.png", maxChangedPercent: 1);
+}
+```
+
+### Baselines
+
+A baseline is a PNG of what it should look like, which a person has looked at and kept. Keep them in your mod's source
+(for example `baselines/`) and ship them in the mod folder; `MatchesBaseline` finds them relative to your mod's folder.
+
+1. First run: there's no baseline, so the check fails with "no baseline at ... yet" and the picture is in the run's
+   files as `<name>.actual.png`. Look at it.
+2. If it's right, either copy it to the baseline path in your mod's source, or run once with the argument
+   `baselines=record` (`tests.Run("sparkle-*", args: "baselines=record")`, or `-TestArgs "baselines=record"` on the PC),
+   which writes every baseline into the installed mod folder; copy those into your source.
+3. From then on a change in what's drawn fails the check, with a diff picture showing where. A deliberate change: look
+   at the new `.actual.png` and record again.
+
+Pick `tolerance` and `maxChangedPercent` for what varies: offscreen renders of your own sprites can match exactly
+(`0, 0`); screen captures change with lighting, weather and other mods, so compare an area, allow a few percent, or
+check numbers (`Bounds`, `Count`, `Average`) instead of a baseline.
+
+### Notes
+
+- Renders run your code between ticks (from the scenario), never inside a draw event: calling one while the game is
+  drawing throws `InvalidOperationException`.
+- A capture the game never draws (window minimised, 5 seconds without a frame) ends with a failed check
+  "capture '<name>' taken" instead of holding the run.
+- Mod Master's own `render-api` scenario plays every member above the way your mod sees them.
+
 ## Arguments
 
 `tests.Run(..., args: "cats=3;meow:pet-cat.slow=1")` or `-TestArgs` on the PC. Read them in a scenario with
@@ -194,6 +291,11 @@ Baddies plan (M1-M6) are manual checks.
 
 ## Keeping the API stable
 
-Mod Master only adds members to `IModMasterTestApi` and `IPlayTest`; it never changes or removes one, so an older
-copy in your mod keeps working. If you use a member added later, check `tests.ApiVersion` first. If you change a
+Mod Master only adds members to `IModMasterTestApi`, `IPlayTest` and the interfaces they return; it never changes or
+removes one, so an older copy in your mod keeps working. If you use a member added later, check `tests.ApiVersion` first. If you change a
 signature in your copy, `GetApi` returns null and SMAPI logs why.
+
+**Checking the proxies without the game:** SMAPI hands your mod a proxy (Pintail) over Mod Master's classes, and the
+proxy refuses to call into a class that isn't public. `tools/ProxyCheck` builds a copy of the interface file the way a
+mod does and calls the API through SMAPI's own proxy factory: build Mod Master (see CLAUDE.md), then
+`dotnet run --project tools/ProxyCheck -p:GamePath=<game DLLs>`. It prints `ALL OK` or each member that failed.

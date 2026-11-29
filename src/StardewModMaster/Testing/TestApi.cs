@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModMaster.Api;
 using StardewModMaster.Core;
@@ -14,15 +15,18 @@ namespace StardewModMaster.Testing;
 /// <summary>
 /// The test API one mod gets from <c>ModEntry.GetApi(IModInfo)</c>: it adds that mod's scenarios under its prefix
 /// and runs play-tests for it. Public members only, so SMAPI can map the mod's copy of the interface onto it.
+/// <para>Every class a mod reaches through the API (this one, <see cref="PlayTestAdapter"/>, <see cref="FightBotHandle"/>,
+/// <see cref="RenderImage"/>, <see cref="RenderDiff"/>) must be public: SMAPI's proxies check access levels, so a call
+/// into an internal class fails with a MethodAccessException (tests/proxy-check shows it).</para>
 /// </summary>
-internal sealed class ModMasterTestApi : IModMasterTestApi
+public sealed class ModMasterTestApi : IModMasterTestApi
 {
     private readonly IManifest caller;
     private readonly ScenarioRegistry registry;
     private readonly TestRunner runner;
     private readonly IMonitor monitor;
 
-    public ModMasterTestApi(IManifest caller, ScenarioRegistry registry, TestRunner runner, IMonitor monitor)
+    internal ModMasterTestApi(IManifest caller, ScenarioRegistry registry, TestRunner runner, IMonitor monitor)
     {
         this.caller = caller;
         this.registry = registry;
@@ -31,7 +35,7 @@ internal sealed class ModMasterTestApi : IModMasterTestApi
         Prefix = PlayTestIds.PrefixFor(caller.UniqueID);
     }
 
-    public int ApiVersion => 2;
+    public int ApiVersion => 3;
 
     public string Prefix { get; }
 
@@ -94,11 +98,11 @@ internal sealed class ModMasterTestApi : IModMasterTestApi
 }
 
 /// <summary>A mod's view of the scenario context (<see cref="IPlayTest"/>) over Mod Master's own <see cref="TestContext"/>.</summary>
-internal sealed class PlayTestAdapter : IPlayTest
+public sealed class PlayTestAdapter : IPlayTest
 {
     private readonly TestContext c;
 
-    public PlayTestAdapter(TestContext context) => c = context;
+    internal PlayTestAdapter(TestContext context) => c = context;
 
     public string Scenario => c.Scenario;
     public bool Launched => c.Throwaway;
@@ -146,15 +150,28 @@ internal sealed class PlayTestAdapter : IPlayTest
     public string LastFightJson => c.LastFightJson;
     public IEnumerable<object?> NewDay() => c.NewDay();
     public object Screenshot(string caption, int width = 0, int height = 0) => c.Screenshot(caption, width, height);
+
+    // API version 3: rendering
+    public IRenderImage Render(int width, int height, Action<SpriteBatch> draw, Color background = default) => c.Render(width, height, draw, background);
+    public IRenderImage RenderWorld(Rectangle worldArea, Action<SpriteBatch> draw, Color background = default) => c.RenderWorld(worldArea, draw, background);
+    public IRenderImage RenderMenu(IClickableMenu menu, Color background = default) => c.RenderMenu(menu, background);
+    public object Capture(string name, Rectangle area = default, string layer = "all") => c.Capture(name, 1, 1, area, layer);
+    public object CaptureFrames(string name, int frames, int everyTicks = 1, Rectangle area = default, string layer = "all") => c.Capture(name, frames, everyTicks, area, layer);
+    public IRenderImage? Captured(string name, int frame = 0) => c.Captured(name, frame);
+    public int CapturedFrames(string name) => c.CapturedFrames(name);
+    public Rectangle ScreenArea(Vector2 tile, int widthTiles = 1, int heightTiles = 1) => c.ScreenArea(tile, widthTiles, heightTiles);
+    public Rectangle UiArea(Rectangle uiArea) => c.UiArea(uiArea);
+    public IRenderImage? LoadImage(string path) => c.LoadImage(path);
+    public bool MatchesBaseline(IRenderImage image, string baseline, double maxChangedPercent = 0, int tolerance = 8) => c.MatchesBaseline(image, baseline, maxChangedPercent, tolerance);
 }
 
 /// <summary>A fight bot as a mod sees it (<see cref="IFightBot"/>), bound to its boss.</summary>
-internal sealed class FightBotHandle : IFightBot
+public sealed class FightBotHandle : IFightBot
 {
     private readonly FightBot bot;
     private readonly Monster boss;
 
-    public FightBotHandle(FightBot bot, Monster boss)
+    internal FightBotHandle(FightBot bot, Monster boss)
     {
         this.bot = bot;
         this.boss = boss;

@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
@@ -21,7 +22,7 @@ namespace StardewModMaster.Api;
 /// <summary>Mod Master's play-test tool, as one mod sees it (each mod gets its own copy, which knows who called).</summary>
 public interface IModMasterTestApi
 {
-    /// <summary>2 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot). Check it before using a member added later.</summary>
+    /// <summary>3 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot; 3 added rendering: Render, RenderWorld, RenderMenu, Capture, CaptureFrames, Captured, CapturedFrames, ScreenArea, UiArea, LoadImage, MatchesBaseline, and IRenderImage / IRenderDiff). Check it before using a member added later.</summary>
     int ApiVersion { get; }
 
     /// <summary>The short name your scenarios are filed under: afterian.StardewMeow -> "meow", so "pet-cat" runs as "meow:pet-cat".</summary>
@@ -226,6 +227,150 @@ public interface IPlayTest
     /// Yield it: <c>yield return t.Screenshot("boss at half health", 1280, 800);</c>
     /// </summary>
     object Screenshot(string caption, int width = 0, int height = 0);
+
+    // ---- Added in API version 3: rendering, to see and check the actual pixels your mod draws ----
+
+    /// <summary>
+    /// Runs your draw code now, with the game's own SpriteBatch (already begun: deferred, alpha blend, point clamp, the
+    /// way the game draws), into an offscreen picture <paramref name="width"/> x <paramref name="height"/> cleared to
+    /// <paramref name="background"/> (transparent if left out). Position 0, 0 is the picture's top-left. Your code may
+    /// End and Begin the batch again, as the game's draw code does; Mod Master ends it and puts the game's render target
+    /// and viewport back afterwards, even if your code throws. No wait, nothing on screen changes. At most 4096 x 4096.
+    /// </summary>
+    IRenderImage Render(int width, int height, Action<SpriteBatch> draw, Color background = default);
+
+    /// <summary>
+    /// Like <see cref="Render"/>, but the game's viewport is moved so <paramref name="worldArea"/> (world pixels: a tile
+    /// is 64) fills the picture: anything that draws itself at a world position through <c>Game1.GlobalToLocal</c>
+    /// (a TemporaryAnimatedSprite, a projectile, a monster, your mod's effect) lands in it, without the map, HUD or
+    /// anything else. One world pixel is one picture pixel (the game's zoom isn't applied).
+    /// <c>t.RenderWorld(new Rectangle(x * 64, y * 64, 3 * 64, 3 * 64), b => mySprite.draw(b));</c>
+    /// </summary>
+    IRenderImage RenderWorld(Rectangle worldArea, Action<SpriteBatch> draw, Color background = default);
+
+    /// <summary>
+    /// Draws a menu with its own <c>draw</c> code in UI mode (as the game does, at the player's UI scale) into an
+    /// offscreen picture the size of the UI screen, then crops it to what the menu drew. The background dimming and the
+    /// mouse cursor are left out. The menu doesn't need to be open.
+    /// </summary>
+    IRenderImage RenderMenu(IClickableMenu menu, Color background = default);
+
+    /// <summary>
+    /// Captures the next frame the game draws, as the player sees it, and keeps it as <paramref name="name"/> (read it
+    /// with <see cref="Captured"/>; it's also saved as capture-&lt;name&gt;.png in files/&lt;scenario&gt;/).
+    /// <paramref name="area"/>: window pixels to keep (left out: the whole window; see <see cref="ScreenArea"/> and
+    /// <see cref="UiArea"/>). <paramref name="layer"/>: "all" (world, HUD and menus), "world" (without the HUD and
+    /// menus) or "ui" (only the HUD and menus, transparent elsewhere). Yield it:
+    /// <c>yield return t.Capture("hit flash", t.ScreenArea(boss.Tile, 3, 3));</c>
+    /// </summary>
+    object Capture(string name, Rectangle area = default, string layer = "all");
+
+    /// <summary>
+    /// Captures <paramref name="frames"/> frames (at most 120), one every <paramref name="everyTicks"/> ticks, as
+    /// <see cref="Capture"/> does, so you can see an effect play out. Read frame i with <c>Captured(name, i)</c>; all of
+    /// them are saved side by side in capture-&lt;name&gt;.png. Yield it.
+    /// </summary>
+    object CaptureFrames(string name, int frames, int everyTicks = 1, Rectangle area = default, string layer = "all");
+
+    /// <summary>A frame <see cref="Capture"/> or <see cref="CaptureFrames"/> kept in this scenario (frame 0 = the first), or null.</summary>
+    IRenderImage? Captured(string name, int frame = 0);
+
+    /// <summary>How many frames are kept under <paramref name="name"/> in this scenario (0 if none).</summary>
+    int CapturedFrames(string name);
+
+    /// <summary>Where tiles are in the window now, in window pixels (the game's zoom and the viewport applied): for <see cref="Capture"/>'s area.</summary>
+    Rectangle ScreenArea(Vector2 tile, int widthTiles = 1, int heightTiles = 1);
+
+    /// <summary>A rectangle in UI coordinates (a menu's xPositionOnScreen, yPositionOnScreen, width, height) in window pixels (the UI scale applied).</summary>
+    Rectangle UiArea(Rectangle uiArea);
+
+    /// <summary>Reads a PNG: a path relative to your mod's folder, or a full path. Null (and a log line) if it isn't there or can't be read.</summary>
+    IRenderImage? LoadImage(string path);
+
+    /// <summary>
+    /// Checks a picture against a baseline PNG you keep in your mod's folder (<paramref name="baseline"/>, relative to it,
+    /// e.g. "baselines/hp-bar.png"). It matches if both are the same size and at most <paramref name="maxChangedPercent"/>
+    /// percent of the pixels differ by more than <paramref name="tolerance"/> in a channel (0-255). Records a check
+    /// ("looks like baselines/hp-bar.png") and returns whether it passed. The picture is saved in the run's files as
+    /// &lt;name&gt;.actual.png; when it doesn't match, also &lt;name&gt;.expected.png and &lt;name&gt;.diff.png (changes in magenta).
+    /// No baseline yet: the check fails and says so. Run with the argument <c>baselines=record</c> to write the picture
+    /// as the baseline (then copy it into your mod's source so it ships with the mod).
+    /// </summary>
+    bool MatchesBaseline(IRenderImage image, string baseline, double maxChangedPercent = 0, int tolerance = 8);
+}
+
+/// <summary>
+/// A picture from the render API (API version 3): pixels as the game drew them (alpha premultiplied, as the game's
+/// render targets hold them). Positions are from the top-left.
+/// </summary>
+public interface IRenderImage
+{
+    /// <summary>What it is ("render 64x64", "capture hit-flash #2", "menu ShopMenu", or the file it was loaded from).</summary>
+    string Name { get; }
+
+    int Width { get; }
+
+    int Height { get; }
+
+    /// <summary>One pixel (transparent outside the picture).</summary>
+    Color GetPixel(int x, int y);
+
+    /// <summary>Every pixel, row by row from the top-left (Width * Height of them).</summary>
+    Color[] GetPixels();
+
+    /// <summary>The smallest box holding every pixel that isn't <paramref name="background"/> (within <paramref name="tolerance"/>); empty if none.</summary>
+    Rectangle Bounds(Color background = default, int tolerance = 0);
+
+    /// <summary>How many pixels are <paramref name="color"/>, within <paramref name="tolerance"/> in every channel (0-255).</summary>
+    int Count(Color color, int tolerance = 0);
+
+    /// <summary>Percent of the picture (0-100) that isn't <paramref name="background"/>.</summary>
+    double Coverage(Color background = default, int tolerance = 0);
+
+    /// <summary>The average colour of the pixels that aren't <paramref name="background"/>.</summary>
+    Color Average(Color background = default, int tolerance = 0);
+
+    /// <summary>How many different colours it has.</summary>
+    int DistinctColors();
+
+    /// <summary>The part inside <paramref name="area"/> (clipped to the picture).</summary>
+    IRenderImage Crop(Rectangle area);
+
+    /// <summary>Resized without smoothing (as the game scales pixel art).</summary>
+    IRenderImage Resize(int width, int height);
+
+    /// <summary>This picture with <paramref name="other"/> to its right, <paramref name="gap"/> pixels apart (to build a strip of frames).</summary>
+    IRenderImage Beside(IRenderImage other, int gap = 0);
+
+    /// <summary>How this picture differs from <paramref name="expected"/>: a pixel counts as changed when a channel differs by more than <paramref name="tolerance"/>.</summary>
+    IRenderDiff Compare(IRenderImage expected, int tolerance = 8);
+
+    /// <summary>Saves it as a PNG in the run's files/&lt;scenario&gt;/ folder (listed in the result, uploaded with PC runs). Returns the file's full path.</summary>
+    string Save(string caption);
+}
+
+/// <summary>How two pictures differ, from <see cref="IRenderImage.Compare"/> (API version 3).</summary>
+public interface IRenderDiff
+{
+    /// <summary>False when the sizes differ (then every pixel counts as changed).</summary>
+    bool SameSize { get; }
+
+    int ChangedPixels { get; }
+
+    /// <summary>Percent of the pixels (0-100) that changed.</summary>
+    double ChangedPercent { get; }
+
+    /// <summary>The biggest change in one channel of one pixel (0-255).</summary>
+    int MaxDelta { get; }
+
+    /// <summary>The smallest box holding every changed pixel (empty if none).</summary>
+    Rectangle ChangedArea { get; }
+
+    /// <summary>One line: "12 of 4096 pixels changed (0.293%), in 4x3 at (10, 22); biggest change 255/255, mean 0.7".</summary>
+    string Summary { get; }
+
+    /// <summary>Saves the changes as a PNG (changed pixels magenta over a faded copy of the expected picture) in the run's files. Returns its full path.</summary>
+    string Save(string caption);
 }
 
 /// <summary>A fight bot from <see cref="IPlayTest.Bot"/> (API version 2).</summary>
