@@ -332,6 +332,7 @@ internal sealed class TestRunner
         private readonly Screenshots shots;
         private readonly string crashPath;
         private ShotStep? pendingShot;
+        private CaptureStep? pendingCapture;
         private Point? windowBefore;
         private bool resized;
 
@@ -378,7 +379,18 @@ internal sealed class TestRunner
                 return Setup();
 
             if (shots.Busy)
-                return false; // let the screenshot be taken before anything changes
+            {
+                // Let the screenshot be taken before anything changes. A capture the game never draws (5 seconds
+                // with no frame) ends with a failed check rather than holding the run.
+                if (pendingCapture != null && shots.CapturePending && ++pendingCapture.Waited > 300)
+                {
+                    shots.CancelCapture();
+                    pendingCapture.Error = "the game drew no frame for 5 seconds";
+                    ctx.FinishCapture(pendingCapture);
+                    pendingCapture = null;
+                }
+                return false;
+            }
             if (windowBefore is { } size && pendingShot == null)
             {
                 // The sized shot is taken: put the window back and let it settle.
@@ -411,6 +423,32 @@ internal sealed class TestRunner
                 waitTicks = pendingShot.PauseTicks;
                 pendingShot = null;
                 return false;
+            }
+            if (pendingCapture is { } capture)
+            {
+                if (capture.Error == null && capture.Taken < capture.Frames)
+                {
+                    // The first frame now; each next one EveryTicks later (the wait counts down after it's taken).
+                    capture.Waited = 0;
+                    var step = capture;
+                    shots.RequestCapture(new CaptureRequest
+                    {
+                        Area = capture.Area,
+                        Layer = capture.Layer,
+                        Taken = (image, from) =>
+                        {
+                            step.Taken++;
+                            ctx?.AddCaptured(step, image);
+                            if (step.Taken == 1)
+                                ctx?.Log($"capture '{step.Name}': {image.Width}x{image.Height}, {from}");
+                        },
+                        Failed = why => step.Error = why,
+                    });
+                    waitTicks = capture.Taken + 1 < capture.Frames ? capture.EveryTicks - 1 : 0;
+                    return false;
+                }
+                ctx.FinishCapture(capture);
+                pendingCapture = null;
             }
             if (waitUntil != null)
             {
@@ -447,6 +485,9 @@ internal sealed class TestRunner
                     case ShotStep shot:
                         pendingShot = shot;
                         waitTicks = shot.SettleTicks;
+                        break;
+                    case CaptureStep frames:
+                        pendingCapture = frames;
                         break;
                 }
             }
@@ -544,6 +585,9 @@ internal sealed class TestRunner
 
             var s = scenarios[index];
             ctx!.Scenario = s.Id;
+            ctx.ScenarioMod = s.Mod;
+            pendingCapture = null;
+            shots.CancelCapture();
             scenarioStarted = DateTime.Now;
             ctx.Emit($"START {s.Id}: {s.Title}");
             if (s.ThrowawayOnly && !throwaway)

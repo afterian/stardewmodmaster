@@ -14,7 +14,7 @@ public static class PlayTestCoverage
     /// <summary>Every scenario id the play-tester has (kept in step with Scenarios.All by the `coverage` scenario).</summary>
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
-        "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "keep-items", "creative", "combat-lab", "report", "test-api",
+        "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "keep-items", "creative", "combat-lab", "report", "test-api", "render-api",
         "baddies-floor10", "baddies-dodge", "baddies-hits", "baddies-kill",
     };
 
@@ -47,5 +47,6 @@ public static class PlayTestCoverage
         F("online-services", "Steam's online services connect (co-op), when started from Steam", "online"),
         F("config", "config.json loads, is in range and every setting has a menu line", "startup"),
         F("test-api", "The test API other mods use: SetDials puts everything back, Screenshot saves on every run, Bot styles, NewDay moves the date without saving", "test-api"),
+        F("render-api", "The render API other mods use to see their own drawing: Render, RenderWorld and RenderMenu draw offscreen with the game's code and put its draw state back; Capture and CaptureFrames keep what the player sees; pictures compare, save, load and match baselines", "render-api"),
     };
 }
