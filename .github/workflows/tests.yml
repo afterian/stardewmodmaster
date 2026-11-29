@@ -23,3 +23,14 @@ jobs:
           bash -n deploy/deck/install.sh
           bash -n deploy/deck/launch.sh
           python3 -m py_compile deploy/deck/set_launch_options.py
+
+  # The Windows player setup (deploy/windows) on a real Windows machine with Windows PowerShell 5.1,
+  # the same PowerShell a player's PC has: parses, Steam Launch Options editing, installer and launcher
+  # against the real test-latest release with a stand-in game folder.
+  windows-player:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows player setup
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\test-player.ps1

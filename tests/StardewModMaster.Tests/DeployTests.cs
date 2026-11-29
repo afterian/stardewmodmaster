@@ -36,6 +36,8 @@ public class DeployTests
         Assert.True(File.Exists(Path.Combine(RepoPaths.Root, self.GetProperty("project").GetString()!)));
         Assert.Contains("\"afterian/stardewmodmaster\"", File.ReadAllText(Path.Combine(RepoPaths.Root, "deploy", "pc", "setup-pc.ps1")));
         Assert.Contains("REPO=\"afterian/stardewmodmaster\"", File.ReadAllText(Path.Combine(RepoPaths.Root, "deploy", "deck", "install.sh")));
+        Assert.Contains("\"afterian/stardewmodmaster\"", File.ReadAllText(Path.Combine(RepoPaths.Root, "deploy", "windows", "install.ps1")));
+        Assert.Contains("repos/afterian/stardewmodmaster/contents/deploy/windows/install.ps1", File.ReadAllText(Path.Combine(RepoPaths.Root, "deploy", "windows", "Install-Stardew-ModMaster.bat")));
     }
 
     [Fact]
