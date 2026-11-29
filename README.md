@@ -12,6 +12,7 @@ Two things in one repo:
 | Setting | Default | What it does |
 |---|---|---|
 | Speed bonus | 1 | Extra walking and running speed (0 = off, 1 is about a coffee, up to 5). |
+| Keep items when you faint | On | Fainting doesn't cost items or gold; whatever the game takes is given back when you wake up. |
 | Skull Cavern elevator | On | Going into the Skull Cavern opens an elevator like the Mines one: a stop every 5 levels up to 100, then every 50 (1000+ levels, in pages). |
 | Auto-Petter at Krobus | On | Krobus sells the Auto-Petter in the sewers for 200,000g. |
 | Pet animals each morning | Off | Pets every farm animal nobody has petted yet, like an Auto-Petter everywhere. |

@@ -14,7 +14,7 @@ public static class PlayTestCoverage
     /// <summary>Every scenario id the play-tester has (kept in step with Scenarios.All by the `coverage` scenario).</summary>
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
-        "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "combat-lab", "report", "test-api",
+        "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "keep-items", "combat-lab", "report", "test-api",
         "baddies-floor10", "baddies-dodge", "baddies-hits", "baddies-kill",
     };
 
@@ -30,6 +30,7 @@ public static class PlayTestCoverage
         F("setting:NoFenceDecay", "A worn fence is repaired to full in the morning; off leaves it", "morning", "morning-farm"),
         F("setting:WaterCropsEachMorning", "Dry crops get watered in the morning; off leaves them", "morning"),
         F("setting:AutoPetterAtKrobus", "Krobus's shop sells the Auto-Petter for 200,000g, and buying one works; off takes it out", "krobus-shop"),
+        F("setting:KeepItemsOnDeath", "Fainting in the mines keeps every item and all the gold; nothing is left for Marlon to sell back", "keep-items"),
         F("setting:SkullCavernElevator", "Going into the Skull Cavern opens the elevator with every stop reached (every 5 to 100, then every 50); a stop rides down to that level; off opens nothing", "skull-elevator"),
         F("setting:DebugTools", "Debug report is written with the pack, online and error details", "report"),
         F("setting:BossHealthPercent", "A boss's max health follows the dial (and the boss bar's); the monster dial leaves it alone", "combat-lab"),

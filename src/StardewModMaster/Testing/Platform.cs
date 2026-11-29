@@ -25,6 +25,7 @@ internal sealed class TestServices
     public SpeedTweak Speed { get; init; } = null!;
     public KrobusShop Krobus { get; init; } = null!;
     public SkullElevator Skull { get; init; } = null!;
+    public KeepItemsOnDeath KeepItems { get; init; } = null!;
     public MorningTweaks Morning { get; init; } = null!;
     public PackInfo Pack { get; init; } = null!;
     public Diagnostics Diagnostics { get; init; } = null!;

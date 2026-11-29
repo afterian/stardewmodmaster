@@ -30,6 +30,7 @@ internal static class Scenarios
         new("morning", "Morning pass pets animals, repairs fences and waters crops; off leaves them", Morning),
         new("morning-farm", "Morning pass on the whole farm: every animal petted, every pet bowl full, every fence whole", MorningFarm, ThrowawayOnly: true),
         new("krobus-shop", "Krobus sells the Auto-Petter for 200,000g and buying one works; off takes it out", KrobusShopScenario),
+        new("keep-items", "Fainting in the mines keeps every item and all the gold", KeepItemsScenario, ThrowawayOnly: true),
         new("skull-elevator", "Going into the Skull Cavern opens the elevator with stops to 1000+; a stop rides down; off opens nothing", SkullElevatorScenario, ThrowawayOnly: true),
         new("combat-lab", "Combat lab: health and damage dials scale monsters and hits, 0% blocks; a boss fight writes a report", CombatLabScenario),
         new("report", "The debug report has the pack, online status and log errors", Report),
@@ -592,6 +593,56 @@ internal static class Scenarios
             lab.CsvPath = csv;
             c.Reset();
         }
+    }
+
+    private static IEnumerable<object?> KeepItemsScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        var scope = new ConfigScope(cfg);
+        int money = c.Player.Money;
+        var kept = new[] { ("(O)72", 5), ("(O)334", 30), ("(O)388", 99), ("(O)390", 99), ("(O)382", 40), ("(W)4", 1) };
+        try
+        {
+            cfg.KeepItemsOnDeath = true;
+            c.Step("carry diamonds, bars, wood, stone, coal and a sword with 10,000g into the mines");
+            foreach (var (id, n) in kept)
+                c.Give(id, n);
+            c.Player.Money = 10_000;
+            Game1.enterMine(10);
+            yield return Wait.Until(() => Game1.currentLocation is StardewValley.Locations.MineShaft && !Game1.isWarping && !Game1.globalFade && StardewModdingAPI.Context.IsPlayerFree, "arrive on mine level 10");
+            yield return Wait.Ticks(5);
+
+            c.Step("faint");
+            c.Player.takeDamage(c.Player.maxHealth * 10, true, null);
+            yield return Wait.Until(() => Game1.killScreen || c.Player.health <= 0, "the player faints", 300);
+            c.Check("the player fainted", Game1.killScreen || c.Player.health <= 0);
+            yield return Wait.Until(() =>
+            {
+                // Click through the "you were found" messages like a player would.
+                if (Game1.ticks % 20 == 0 && Game1.activeClickableMenu is StardewValley.Menus.DialogueBox box)
+                    box.receiveLeftClick(0, 0);
+                return !Game1.killScreen && !Game1.eventUp && Game1.CurrentEvent == null && StardewModdingAPI.Context.IsPlayerFree;
+            }, "wake up after fainting", 60 * 90);
+            yield return Wait.Ticks(10);
+            c.Log($"woke up in {Game1.currentLocation?.Name}; gave back {c.S.KeepItems.LastRestored.Items} items and {c.S.KeepItems.LastRestored.Gold}g");
+
+            foreach (var (id, n) in kept)
+                c.CheckEqual($"still carrying {n} x {ItemRegistry.GetData(id)?.DisplayName ?? id}", n, c.Carried(id));
+            c.CheckEqual("still has the 10,000g", 10_000, c.Player.Money);
+            c.CheckEqual("nothing is left for Marlon to sell back", 0, c.Player.itemsLostLastDeath.Count);
+            yield return c.Show("woke up after fainting, everything kept");
+        }
+        finally
+        {
+            c.Player.Money = money;
+            c.Player.health = c.Player.maxHealth;
+            c.Player.stamina = c.Player.MaxStamina;
+            scope.Dispose();
+            c.ClearBackpack();
+        }
+        c.Step("back to the scratch room");
+        Game1.warpFarmer(TestContext.LocationName, (int)c.ScratchOrigin.X, (int)c.ScratchOrigin.Y + 2, false);
+        yield return Wait.Until(() => Game1.currentLocation == c.Scratch && !Game1.isWarping && !Game1.globalFade, "back in the scratch room");
     }
 
     private static IEnumerable<object?> Report(TestContext c)

@@ -24,6 +24,7 @@ public sealed class ModEntry : Mod
     private SpeedTweak speed = null!;
     private KrobusShop krobus = null!;
     private SkullElevator skull = null!;
+    private KeepItemsOnDeath keepItems = null!;
     private PackInfo pack = null!;
     private Diagnostics diagnostics = null!;
     private TestRunner tester = null!;
@@ -54,6 +55,8 @@ public sealed class ModEntry : Mod
         krobus.Register();
         skull = new SkullElevator(config);
         skull.Register(helper);
+        keepItems = new KeepItemsOnDeath(config, Monitor);
+        keepItems.Register(helper);
         var morning = new MorningTweaks(Monitor, config);
         morning.Register(helper);
         pack = new PackInfo(helper, Monitor, config);
@@ -74,6 +77,7 @@ public sealed class ModEntry : Mod
             Speed = speed,
             Krobus = krobus,
             Skull = skull,
+            KeepItems = keepItems,
             Morning = morning,
             Pack = pack,
             Diagnostics = diagnostics,
