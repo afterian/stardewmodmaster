@@ -118,7 +118,10 @@ in it only works while Debug tools is on, so turning Debug tools off puts every 
   line in `Mods/StardewModMaster/fight-log.csv`: time, damage dealt (per hit, per second), every hit taken by attack,
   the difficulty and dials, and which numbers to write in the boss file to make your dials the default, e.g.
   `in assets/bosses/mudmaw.json: Health 225 -> 158; belly-flop Damage 20 -> 10`.
-- **Buttons:** Fight the floor 10 boss (heals you, resets Mudmaw, warps there), Spawn a boss next to me, Boss to half
+- **Boss to test:** arrows pick any Stardew Baddies boss: every mine boss by floor (10-120), then every world boss. The list comes
+  from Baddies' boss files, so new bosses show up by themselves.
+- **Buttons:** Fight the chosen boss (heals you, resets it and takes you to its mine floor, or brings a world boss out today
+  and takes you to it), Spawn the chosen boss next to me, Boss to half
   health (its second phase), Heal me, Spawn 3 slimes, Clear monsters here, Danger zone labels on/off, Show the last
   fight report. The boss buttons run Stardew Baddies' own console commands, so they need Baddies installed.
 - **Console:** `smm_combat` (show), `smm_combat boss-hp 70`, `boss-dmg 50`, `hp 200`, `dmg 0`, `god`, `reset`;

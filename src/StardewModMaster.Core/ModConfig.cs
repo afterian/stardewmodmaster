@@ -60,6 +60,9 @@ public sealed class ModConfig
     /// <summary>Damage every other monster deals to you, in percent. 0 = they can't hurt you.</summary>
     public int MonsterDamagePercent { get; set; } = 100;
 
+    /// <summary>The Stardew Baddies boss the Combat lab's fight and spawn buttons use (its boss file Id).</summary>
+    public string TestBoss { get; set; } = "Mudmaw";
+
     /// <summary>Health numbers over every monster, and a boss's state and attack.</summary>
     public bool ShowMonsterHealth { get; set; } = false;
 

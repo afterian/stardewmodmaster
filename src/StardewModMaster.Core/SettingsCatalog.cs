@@ -9,12 +9,19 @@ public sealed class SettingDef
     private readonly Action<ModConfig, object> set;
 
     private SettingDef(string id, string section, string name, string tooltip, SettingKind kind, int min, int max,
-        Func<ModConfig, object> get, Action<ModConfig, object> set, int step = 1, string suffix = "", string zeroText = "Off")
+        Func<ModConfig, object> get, Action<ModConfig, object> set, int step = 1, string suffix = "", string zeroText = "Off",
+        Func<IReadOnlyList<string>>? choices = null)
     {
-        Id = id; Section = section; Name = name; Tooltip = tooltip; Kind = kind; Min = min; Max = max;
+        Id = id; Section = section; Name = name; Tooltip = tooltip; Kind = kind; Min = min; this.max = max;
         Step = step; Suffix = suffix; ZeroText = zeroText;
-        this.get = get; this.set = set;
+        this.get = get; this.set = set; this.choices = choices;
     }
+
+    private readonly int max;
+    private readonly Func<IReadOnlyList<string>>? choices;
+
+    /// <summary>For a pick-one-of-a-list setting (the number is the position in the list): the names, else null.</summary>
+    public IReadOnlyList<string>? Choices => choices?.Invoke();
 
     /// <summary>The <see cref="ModConfig"/> property name.</summary>
     public string Id { get; }
@@ -23,7 +30,7 @@ public sealed class SettingDef
     public string Tooltip { get; }
     public SettingKind Kind { get; }
     public int Min { get; }
-    public int Max { get; }
+    public int Max => choices != null ? Math.Max(0, choices().Count - 1) : max;
 
     /// <summary>How much one arrow click changes a number.</summary>
     public int Step { get; }
@@ -60,7 +67,12 @@ public sealed class SettingDef
         _ => GetText(c),
     };
 
-    public string DisplayNumber(int v) => v == 0 && Min == 0 ? ZeroText : v + Suffix;
+    public string DisplayNumber(int v)
+    {
+        if (Choices is { } names)
+            return names.Count == 0 ? "-" : names[Math.Clamp(v, 0, names.Count - 1)];
+        return v == 0 && Min == 0 ? ZeroText : v + Suffix;
+    }
 
     internal static SettingDef Toggle(string id, string section, string name, string tooltip, Func<ModConfig, bool> get, Action<ModConfig, bool> set)
         => new(id, section, name, tooltip, SettingKind.Toggle, 0, 1, c => get(c), (c, v) => set(c, (bool)v));
@@ -70,6 +82,10 @@ public sealed class SettingDef
 
     internal static SettingDef Percent(string id, string section, string name, string tooltip, int min, int max, string zeroText, Func<ModConfig, int> get, Action<ModConfig, int> set)
         => new(id, section, name, tooltip, SettingKind.Number, min, max, c => get(c), (c, v) => set(c, (int)v), step: 10, suffix: "%", zeroText: zeroText);
+
+    /// <summary>Pick one name from a list with the arrows; get and set work on the position in the list.</summary>
+    internal static SettingDef Choice(string id, string section, string name, string tooltip, Func<IReadOnlyList<string>> choices, Func<ModConfig, int> get, Action<ModConfig, int> set)
+        => new(id, section, name, tooltip, SettingKind.Number, 0, 0, c => get(c), (c, v) => set(c, (int)v), choices: choices);
 
     internal static SettingDef Keybind(string id, string section, string name, string tooltip, Func<ModConfig, string> get, Action<ModConfig, string> set)
         => new(id, section, name, tooltip, SettingKind.Keybind, 0, 0, c => get(c), (c, v) => set(c, (string)v));
@@ -145,6 +161,9 @@ public static class SettingsCatalog
         SettingDef.Percent(nameof(ModConfig.MonsterDamagePercent), CombatLab, "Monster damage to you",
             "Damage every other monster deals you, in percent. 0 = no damage. Only while Debug tools is on.",
             0, 500, "No damage", c => c.MonsterDamagePercent, (c, v) => c.MonsterDamagePercent = v),
+        SettingDef.Choice(nameof(ModConfig.TestBoss), CombatLab, "Boss to test",
+            "Which Stardew Baddies boss the buttons below fight or spawn: every mine boss (floors 10-120) and every world boss. Only while Debug tools is on.",
+            () => TestBosses.Labels, c => TestBosses.IndexOf(c.TestBoss), (c, v) => c.TestBoss = TestBosses.IdAt(v)),
         SettingDef.Toggle(nameof(ModConfig.ShowMonsterHealth), CombatLab, "Show monster health",
             "Health numbers over every monster; over a boss also what it's doing (asleep, attack name, staggered). Only while Debug tools is on.",
             c => c.ShowMonsterHealth, (c, v) => c.ShowMonsterHealth = v),

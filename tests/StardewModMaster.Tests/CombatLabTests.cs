@@ -59,8 +59,9 @@ public class CombatDialsTests
     {
         var d = new ModConfig();
         var lab = SettingsCatalog.All.Where(s => s.DebugOnly).ToList();
-        Assert.Equal(6, lab.Count);
-        Assert.All(lab.Where(s => s.Kind == SettingKind.Number), s => Assert.Equal(100, s.GetNumber(d)));
+        Assert.Equal(7, lab.Count);
+        Assert.All(lab.Where(s => s.Kind == SettingKind.Number && s.Choices == null), s => Assert.Equal(100, s.GetNumber(d)));
+        Assert.Equal("Mudmaw", d.TestBoss);
         Assert.DoesNotContain(SettingsCatalog.All, s => s.DebugOnly && s.Id == nameof(ModConfig.DebugTools));
     }
 }
@@ -182,5 +183,63 @@ public class FightRecordTests
             else if (ch == ',' && !quoted) columns++;
         }
         Assert.Equal(FightRecord.CsvHeader.Count(ch => ch == ','), columns);
+    }
+}
+
+public class TestBossPickerTests
+{
+    private static BossFileValues File(string id, string name, int level, string world = "") =>
+        new("assets/bosses/" + id.ToLowerInvariant() + ".json", 100, 1, new Dictionary<string, int>(), level, 0, id, name, world);
+
+    [Fact]
+    public void ReadsTheIdNameAndWorldSpotFromABossFile()
+    {
+        var f = BossFileReader.Read("assets/bosses/bartholomew.json", """
+            { "Id": "Bartholomew", "Name": "Bartholomew, the Unreasonably Large Moose", "Health": 8000,
+              "World": { "Location": "Forest", "UnlockMineLevel": 40 } }
+            """)!;
+        Assert.Equal("Bartholomew", f.Id);
+        Assert.Equal("Forest", f.WorldLocation);
+        Assert.Equal(0, f.MineLevel);
+        Assert.Equal("World: Bartholomew", TestBosses.LabelFor(f));
+    }
+
+    [Fact]
+    public void ListsMineBossesByFloorThenWorldBosses()
+    {
+        try
+        {
+            TestBosses.Set(new[]
+            {
+                File("Tidebeast", "The Thing Beneath the Tide", 0, "Beach"),
+                File("Rootmother", "Rootmother, the Beetle Queen", 20),
+                File("Mudmaw", "Mudmaw, the Bog Slime", 10),
+                File("Deepheart", "The Deep Heart", 120),
+                File("Bartholomew", "Bartholomew, the Unreasonably Large Moose", 0, "Forest"),
+            });
+            Assert.Equal(new[] { "Floor 10: Mudmaw", "Floor 20: Rootmother", "Floor 120: The Deep Heart", "World: Bartholomew", "World: The Thing Beneath the Tide" }, TestBosses.Labels);
+
+            // The menu row: arrows step through the list and the config keeps the boss Id.
+            var row = SettingsCatalog.Get(nameof(ModConfig.TestBoss));
+            var cfg = new ModConfig();
+            Assert.Equal(4, row.Max);
+            Assert.Equal("Floor 10: Mudmaw", row.Display(cfg));
+            row.SetNumber(cfg, row.Stepped(row.GetNumber(cfg), 1));
+            Assert.Equal("Rootmother", cfg.TestBoss);
+            row.SetNumber(cfg, row.Stepped(row.GetNumber(cfg), -1));
+            row.SetNumber(cfg, row.Stepped(row.GetNumber(cfg), -1));
+            Assert.Equal("Mudmaw", cfg.TestBoss);   // stops at the first
+            row.SetNumber(cfg, 99);
+            Assert.Equal("Tidebeast", cfg.TestBoss); // and the last
+            Assert.True(TestBosses.Find("Tidebeast").IsWorld);
+
+            cfg.TestBoss = "NotABoss";
+            Assert.Equal("Floor 10: Mudmaw", row.Display(cfg));
+        }
+        finally
+        {
+            TestBosses.Set(Array.Empty<BossFileValues>());
+        }
+        Assert.Equal(new[] { "Floor 10: Mudmaw" }, TestBosses.Labels);
     }
 }

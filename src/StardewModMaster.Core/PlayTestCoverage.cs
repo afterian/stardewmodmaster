@@ -38,6 +38,7 @@ public static class PlayTestCoverage
         F("setting:BossDamagePercent", "A boss's hit at 0% takes nothing but is counted in the fight report", "combat-lab"),
         F("setting:MonsterHealthPercent", "A monster's max health follows the dial from its own max; Debug tools off puts it back", "combat-lab"),
         F("setting:MonsterDamagePercent", "The same hit hurts more at 300% than 100%, nothing at 0%; Debug tools off ignores the dial", "combat-lab"),
+        F("setting:TestBoss", "The boss picker lists every Baddies boss file (mine by floor, then world); the arrows change the pick; the fight and spawn buttons use it", "combat-lab"),
         F("setting:ShowMonsterHealth", "The overlay label shows a monster's health; off hides it", "combat-lab"),
         F("setting:FightReports", "A boss kill writes a report (damage dealt, hits by source, dials) and a fight-log.csv line", "combat-lab"),
         F("combat-lab-menu", "Debug tools shows the Combat lab settings and buttons; percent arrows step by 10", "settings-menu"),

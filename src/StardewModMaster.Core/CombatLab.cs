@@ -33,7 +33,7 @@ public static class CombatDials
 public sealed record FightHit(double AtSeconds, string Source, int Raw, int Taken, bool Blocked);
 
 /// <summary>The numbers in a boss file (so a report can say what to write there).</summary>
-public sealed record BossFileValues(string File, int Health, int ContactDamage, IReadOnlyDictionary<string, int> AttackDamage, int MineLevel = 0, double WakeRangeTiles = 0);
+public sealed record BossFileValues(string File, int Health, int ContactDamage, IReadOnlyDictionary<string, int> AttackDamage, int MineLevel = 0, double WakeRangeTiles = 0, string Id = "", string Name = "", string WorldLocation = "");
 
 /// <summary>Everything one boss fight recorded, and the report built from it.</summary>
 public sealed class FightRecord
@@ -256,7 +256,13 @@ public static class BossFileReader
                     if (a.TryGetProperty("Id", out var id) && id.GetString() is { } name)
                         attacks[name] = Int(a, "Damage");
             double wake = root.TryGetProperty("WakeRangeTiles", out var w) && w.TryGetDouble(out double wv) ? wv : 0;
-            return new BossFileValues(fileName, Int(root, "Health"), Int(root, "ContactDamage"), attacks, Int(root, "MineLevel"), wake);
+            string Str(System.Text.Json.JsonElement e, string name) =>
+                e.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? "" : "";
+            string world = root.TryGetProperty("World", out var wd) && wd.ValueKind == System.Text.Json.JsonValueKind.Object ? Str(wd, "Location") : "";
+            if (world.Length == 0 && root.TryGetProperty("World", out var w2) && w2.ValueKind == System.Text.Json.JsonValueKind.Object)
+                world = "?";
+            return new BossFileValues(fileName, Int(root, "Health"), Int(root, "ContactDamage"), attacks, Int(root, "MineLevel"), wake,
+                Str(root, "Id"), Str(root, "Name"), world);
         }
         catch (System.Text.Json.JsonException)
         {
@@ -281,4 +287,65 @@ public static class BossFileReader
             return null;
         }
     }
+}
+
+/// <summary>One boss the Combat lab can fight: its Id and how the picker shows it.</summary>
+public sealed record TestBoss(string Id, string Label, int MineLevel, string WorldLocation)
+{
+    public bool IsWorld => MineLevel <= 0 && WorldLocation.Length > 0;
+}
+
+/// <summary>
+/// The Combat lab's boss picker: every boss Stardew Baddies has a file for, mine bosses by floor, then world bosses.
+/// Filled from Baddies' assets/bosses folder when the game starts; until then (or without Baddies) just Mudmaw.
+/// </summary>
+public static class TestBosses
+{
+    private static readonly TestBoss Default = new("Mudmaw", "Floor 10: Mudmaw", 10, "");
+    private static List<TestBoss> all = new() { Default };
+
+    public static IReadOnlyList<TestBoss> All => all;
+
+    public static IReadOnlyList<string> Labels => all.Select(b => b.Label).ToList();
+
+    /// <summary>Replaces the list (bosses without an Id are left out; an empty list keeps Mudmaw).</summary>
+    public static void Set(IEnumerable<BossFileValues> files)
+    {
+        var list = files.Where(f => f.Id.Length > 0)
+            .GroupBy(f => f.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+            .Select(f => new TestBoss(f.Id, LabelFor(f), f.MineLevel, f.WorldLocation))
+            .OrderBy(b => b.MineLevel > 0 ? 0 : b.WorldLocation.Length > 0 ? 1 : 2)
+            .ThenBy(b => b.MineLevel)
+            .ThenBy(b => b.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        all = list.Count > 0 ? list : new List<TestBoss> { Default };
+    }
+
+    public static string LabelFor(BossFileValues f)
+    {
+        string name = f.Name.Length > 0 ? ShortName(f.Name) : f.Id;
+        if (f.MineLevel > 0)
+            return $"Floor {f.MineLevel}: {name}";
+        if (f.WorldLocation.Length > 0)
+            return $"World: {name}";
+        return name;
+    }
+
+    /// <summary>"Mudmaw, the Bog Slime" -> "Mudmaw"; "Bartholomew, the Unreasonably Large Moose" -> "Bartholomew".</summary>
+    public static string ShortName(string name)
+    {
+        int comma = name.IndexOf(',');
+        return comma > 0 ? name[..comma].Trim() : name.Trim();
+    }
+
+    /// <summary>Where a boss Id sits in the list; 0 when it isn't there.</summary>
+    public static int IndexOf(string? id)
+    {
+        int i = all.FindIndex(b => string.Equals(b.Id, id, StringComparison.OrdinalIgnoreCase));
+        return Math.Max(0, i);
+    }
+
+    public static string IdAt(int index) => all[Math.Clamp(index, 0, all.Count - 1)].Id;
+
+    public static TestBoss Find(string? id) => all[IndexOf(id)];
 }

@@ -483,6 +483,24 @@ internal static class Scenarios
             cfg.BossHealthPercent = cfg.BossDamagePercent = cfg.MonsterHealthPercent = cfg.MonsterDamagePercent = 100;
             cfg.ShowMonsterHealth = cfg.FightReports = true;
 
+            c.Step("boss picker: every Baddies boss file, mine by floor then world");
+            var picker = SettingsCatalog.Get(nameof(ModConfig.TestBoss));
+            var bosses = TestBosses.All;
+            c.Log("boss picker: " + string.Join(", ", TestBosses.Labels));
+            c.Check("Mudmaw is on the list", bosses.Any(b => b.Id == "Mudmaw"));
+            if (CombatLab.BaddiesLoaded(c.Helper))
+            {
+                c.Check("it lists more than one boss with Baddies installed", bosses.Count > 1, $"{bosses.Count} boss(es)");
+                var floors = bosses.Where(b => b.MineLevel > 0).Select(b => b.MineLevel).ToList();
+                c.Check("mine bosses come first, by floor", floors.SequenceEqual(floors.OrderBy(f => f)) && bosses.TakeWhile(b => b.MineLevel > 0).Count() == floors.Count);
+            }
+            string pickedBefore = cfg.TestBoss;
+            cfg.TestBoss = bosses[0].Id;
+            picker.SetNumber(cfg, picker.Stepped(picker.GetNumber(cfg), 1));
+            c.CheckEqual("the right arrow picks the next boss", bosses[Math.Min(1, bosses.Count - 1)].Id, cfg.TestBoss);
+            c.CheckEqual("the buttons use the pick", cfg.TestBoss, c.S.Combat.ChosenBoss.Id);
+            cfg.TestBoss = pickedBefore;
+
             c.Step("monster health dial: a rock crab at 50%, 200%, then Debug tools off");
             var crab = Add(new StardewValley.Monsters.RockCrab(Vector2.Zero), 8, 0);
             int baseMax = crab.MaxHealth;
