@@ -15,6 +15,7 @@ Two things in one repo:
 | Keep items when you faint | On | Fainting doesn't cost items or gold; whatever the game takes is given back when you wake up. |
 | Skull Cavern elevator | On | Going into the Skull Cavern opens an elevator like the Mines one: a stop every 5 levels up to 100, then every 50 (1000+ levels, in pages). |
 | Auto-Petter at Krobus | On | Krobus sells the Auto-Petter in the sewers for 200,000g. |
+| Creative mode | Off | Shows a free catalog in the Mod Master menu for every mod that adds items, plus the base game. |
 | Pet animals each morning | Off | Pets every farm animal nobody has petted yet, like an Auto-Petter everywhere. |
 | Fill pet bowls each morning | Off | Fills every pet water bowl. |
 | Fences never break | Off | Repairs every fence and gate to full health each morning. |

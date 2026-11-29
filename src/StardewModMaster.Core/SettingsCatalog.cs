@@ -85,6 +85,7 @@ public static class SettingsCatalog
     public const string Farm = "Farm (host only in multiplayer)";
     public const string Player = "Player";
     public const string Shops = "Shops";
+    public const string Creative = "Creative";
     public const string Debug = "Debug";
     public const string CombatLab = "Combat lab (play-testing, needs Debug tools)";
 
@@ -123,6 +124,10 @@ public static class SettingsCatalog
         SettingDef.Toggle(nameof(ModConfig.AutoPetterAtKrobus), Shops, "Auto-Petter at Krobus",
             "Krobus sells the Auto-Petter in his shop in the sewers, for 200,000g.",
             c => c.AutoPetterAtKrobus, (c, v) => c.AutoPetterAtKrobus = v),
+
+        SettingDef.Toggle(nameof(ModConfig.CreativeMode), Creative, "Creative mode",
+            "Shows a free catalog here for every mod that adds items, and one for the base game. Everything in them costs 0g.",
+            c => c.CreativeMode, (c, v) => c.CreativeMode = v),
 
         SettingDef.Toggle(nameof(ModConfig.DebugTools), Debug, "Debug tools",
             "Shows buttons here to check the mod pack, write a debug report and run the play-tester, and turns on the smm_give cheat.",

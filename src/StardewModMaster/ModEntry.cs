@@ -25,6 +25,7 @@ public sealed class ModEntry : Mod
     private KrobusShop krobus = null!;
     private SkullElevator skull = null!;
     private KeepItemsOnDeath keepItems = null!;
+    private CreativeCatalogs catalogs = null!;
     private PackInfo pack = null!;
     private Diagnostics diagnostics = null!;
     private TestRunner tester = null!;
@@ -57,6 +58,7 @@ public sealed class ModEntry : Mod
         skull.Register(helper);
         keepItems = new KeepItemsOnDeath(config, Monitor);
         keepItems.Register(helper);
+        catalogs = new CreativeCatalogs(helper, config, Monitor);
         var morning = new MorningTweaks(Monitor, config);
         morning.Register(helper);
         pack = new PackInfo(helper, Monitor, config);
@@ -78,6 +80,7 @@ public sealed class ModEntry : Mod
             Krobus = krobus,
             Skull = skull,
             KeepItems = keepItems,
+            Catalogs = catalogs,
             Morning = morning,
             Pack = pack,
             Diagnostics = diagnostics,
@@ -116,7 +119,7 @@ public sealed class ModEntry : Mod
     {
         if (Game1.activeClickableMenu is SettingsMenu open)
             return open;
-        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions(), combat.Actions());
+        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions(), combat.Actions(), () => catalogs.Actions());
         if (Game1.activeClickableMenu is TitleMenu)
             TitleMenu.subMenu = menu;
         else

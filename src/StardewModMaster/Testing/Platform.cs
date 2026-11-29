@@ -26,6 +26,7 @@ internal sealed class TestServices
     public KrobusShop Krobus { get; init; } = null!;
     public SkullElevator Skull { get; init; } = null!;
     public KeepItemsOnDeath KeepItems { get; init; } = null!;
+    public CreativeCatalogs Catalogs { get; init; } = null!;
     public MorningTweaks Morning { get; init; } = null!;
     public PackInfo Pack { get; init; } = null!;
     public Diagnostics Diagnostics { get; init; } = null!;

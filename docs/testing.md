@@ -44,6 +44,7 @@ Scenarios that change the whole farm (`morning-farm`) only run in a session laun
 | morning-farm | On the real farm (launched sessions only, never saved): every animal petted, every pet bowl full, every fence whole |
 | krobus-shop | Krobus's shop sells the Auto-Petter for 200,000g, buying one works, and turning the setting off takes it out |
 | skull-elevator | (launched sessions only) Walking into the Skull Cavern opens the elevator with stops down to 1000; pressing 1000 rides there; with the setting off nothing opens |
+| creative | Creative mode off hides the catalogs; on shows one per mod and the base game; the base game catalog opens with everything at 0g and a diamond can be taken with no money |
 | keep-items | (launched sessions only) Faint in the mines carrying items and 10,000g; after waking up everything and all the gold are still there |
 | combat-lab | Monster and boss health dials scale max health (and the boss bar's); the damage dials scale a hit, 0% blocks it; a boss kill writes a fight report and a fight-log.csv line. Uses a real Mudmaw when Stardew Baddies is loaded, else a stand-in |
 | baddies-floor10 | (Stardew Baddies, throwaway save) `baddies_floor10` takes you to mine floor 10 with Mudmaw tagged as a boss, the floor's chest locked |

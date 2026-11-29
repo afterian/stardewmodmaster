@@ -34,6 +34,9 @@ public sealed class ModConfig
     /// <summary>Krobus sells the Auto-Petter (200,000g) in his shop in the sewers.</summary>
     public bool AutoPetterAtKrobus { get; set; } = true;
 
+    /// <summary>Creative mode: the settings menu shows a free catalog for every mod that adds items, and the base game.</summary>
+    public bool CreativeMode { get; set; } = false;
+
     /// <summary>Show a short message with the mod pack's builds when a save loads.</summary>
     public bool ShowPackOnLoad { get; set; } = true;
 
