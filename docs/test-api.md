@@ -264,6 +264,186 @@ check numbers (`Bounds`, `Count`, `Average`) instead of a baseline.
   "capture '<name>' taken" instead of holding the run.
 - Mod Master's own `render-api` scenario plays every member above the way your mod sees them.
 
+## API version 4: story and cutscenes
+
+Check `tests.ApiVersion >= 4` before using these, and copy the new `IModMasterTestApi.cs` in. They let a play-test
+play an event or a conversation the way a player does, see what it changed in the player's progress, set up the
+day around it, and record it for a person to watch.
+
+### Story progress
+
+| Member | What it does |
+|---|---|
+| `void KeepProgress()` | Copies the player's progress (events seen, mail, mailbox, tomorrow's mail, quests, friendship, conversation topics, answered questions, trigger actions, the player's `modData`) and puts every set back exactly when the scenario ends, however it ends (before the backpack and position are put back). A second call does nothing and logs `KeepProgress already on`. **The runner turns it on for you** as soon as a scenario uses `PlayEvent`, `Talk` or `SetFriendship`, so a story test can't forget it. |
+| `string ProgressChanges()` | What changed since the scenario started (or the last `MarkProgress`), as the JSON below. `[]` when nothing changed, never `""`. Works whether or not `KeepProgress` is on (that only decides whether the changes are undone). |
+| `void MarkProgress()` | A new baseline for `ProgressChanges` and `ExpectProgress`. It doesn't change what `KeepProgress` restores to. |
+| `bool ExpectProgress(string expected, string prefix = "")` | One check, `progress: <expected>`: exactly these changes since the baseline, among keys starting with `prefix`. On failure the detail lists `missing: ...` and `unexpected: ...`, then the full `ProgressChanges` JSON. |
+
+`expected` is a comma-separated list. `""` means nothing changed.
+
+| Item | Means |
+|---|---|
+| `+event <id>`, `-event <id>` | added to / removed from events seen (also `mail`, `mailbox`, `mailTomorrow`, `dialogueEvent`, `answered`, `trigger`) |
+| `+quest <id>`, `-quest <id>`, `quest <id> completed` | the quest log |
+| `friendship <npc> +80`, `friendship <npc> -20`, `friendship <npc> >= +50` | net points gained or lost with a villager (250 a heart) |
+| `+item <qualified id>`, `+item <qualified id> 3`, `-item <qualified id>` | the backpack; without a count any gain (or loss) passes |
+| `+modData <key>`, `-modData <key>`, `~modData <key>` | the player's `modData`: added, removed, or changed value |
+
+`{mod}` in a key or in `prefix` stands for your mod's UniqueID: for a mod `afterian.StardewAlchemy`,
+`+event {mod}_E1_AbigailRoom` means `+event afterian.StardewAlchemy_E1_AbigailRoom`. Friendship and items are
+matched by name, not by `prefix`: with a `prefix` given, only the villagers and items you list are compared. An item
+it can't read fails the check with `can't read "<item>"` and the forms above.
+
+The comparison is on **net** changes: a flag added then removed is no change, friendship and items are summed, a
+quest added and completed is `completed`.
+
+Progress change JSON (`ProgressChanges`), oldest first:
+
+```json
+[
+  { "kind": "mail", "key": "afterian.StardewAlchemy_MetAbigail", "change": "added", "tick": 51230, "during": "afterian.StardewAlchemy_E1", "how": "finished" },
+  { "kind": "friendship", "key": "Abigail", "change": "+80", "from": "250", "to": "330", "tick": 51230, "during": "afterian.StardewAlchemy_E1", "how": "finished" },
+  { "kind": "item", "key": "(O)afterian.StardewAlchemy_GreyFurTuft", "change": "+1", "tick": 51302, "during": "", "how": "" }
+]
+```
+
+| kind | read from | change |
+|---|---|---|
+| `event` | `eventsSeen` | `added` / `removed` |
+| `mail` | `mailReceived` (also mail-flag progress flags) | `added` / `removed` |
+| `mailbox` | `mailbox` | `added` / `removed` |
+| `mailTomorrow` | `mailForTomorrow` | `added` / `removed` |
+| `quest` | the quest log, by quest id | `added` / `removed` / `completed` |
+| `friendship` | `friendshipData` points | `+n` / `-n`, with `from` and `to` |
+| `dialogueEvent` | `activeDialogueEvents` (conversation topics) | `added` / `removed` |
+| `answered` | `dialogueQuestionsAnswered` | `added` / `removed` |
+| `trigger` | `triggerActionsRun` | `added` / `removed` |
+| `modData` | `Game1.player.modData` | `added` / `removed` / `changed`, with `from` and `to` |
+| `item` | the backpack, by qualified id | `+n` / `-n` |
+
+`during` is the id of the event that was up when the change was seen (`""` if none), and `how` is how that event
+ended (see the story log). **Limit:** changes are found by comparing snapshots once per update tick, and once more
+when an event ends (`exitEvent` and `endBehaviors`), so a flag set and cleared within one tick doesn't show up.
+
+### Cutscenes and conversations
+
+| Member | What it does |
+|---|---|
+| `IEnumerable<object?> PlayEvent(string answers = "", bool skip = false, int timeoutTicks = 3600)` | Plays the event that's up (or waits up to 120 ticks for one, failing `an event is playing`) to its end like a player. Dialogue boxes are clicked once they've typed out and a short pause has passed (6 ticks; on slow runs 40 plus 1 per character, at most 240). Questions (`question`, `quickQuestion`, `$q`) are answered from `answers` by clicking the choice, so the game's own answer code runs. A letter is read and closed; any other menu fails `event opened <Menu>, which PlayEvent can't handle`; `playerControl` fails `needs the player to act`. With `skip` it clicks the game's skip button (failing `event <id> can be skipped` on an unskippable one). A follow-up event started by the event is played in the same call. Records `event <id> ended`, `event <id> ran without script errors` and the metric `event <id> length` (seconds). After `timeoutTicks` it fails with the command it was stuck on. Festivals are out of scope. |
+| `IEnumerable<object?> Talk(NPC npc, string answers = "")` | Stands beside the villager, faces them and presses the action button (every mod's input handlers see it), then clicks through what they say like `PlayEvent`. Throws `ArgumentException` naming where they are if they're not in the player's location. Fails `<npc> said something` if no dialogue opens within 30 ticks. A heart event it starts is played with the answers left. |
+| `string StoryLog()` | Every event and conversation in this scenario, as the JSON below. It records no checks itself. |
+
+**The answers string.** A comma-separated queue, used in the order questions appear:
+
+| Item | Picks |
+|---|---|
+| `2` | the second choice (counting from 1) |
+| `~fur` | the first choice whose shown text contains "fur", ignoring case (write a comma in the text as `\,`) |
+| `#SA_Ask` | the choice whose response key is `SA_Ask` |
+| `*` | the first choice (for questions the test doesn't care about) |
+
+A question with no item left fails `answer for question "<text>"` with the choices in the detail and ends the
+scenario; so does an item that matches no choice. Answers left over at the end fail `every answer was used`.
+
+Story log JSON (`StoryLog`):
+
+```json
+{
+  "events": [
+    {
+      "id": "afterian.StardewAlchemy_E1", "location": "BusStop", "start": 51000, "end": 51230, "how": "finished",
+      "commands": [ { "index": 4, "text": "speak Abigail \"Hi!\"", "tick": 51040 } ],
+      "lines": [ { "tick": 51041, "kind": "speak", "speaker": "Abigail", "portrait": 0, "text": "Hi, @!" } ],
+      "questions": [ { "tick": 51100, "text": "Fur or feather?", "choices": [ { "key": "0", "text": "Fur" }, { "key": "1", "text": "Feather" } ], "picked": 0, "pickedText": "Fur" } ],
+      "errors": [ { "tick": 51120, "command": 7, "text": "move Nobody 1 0 2", "error": "no NPC found with name 'Nobody'" } ]
+    }
+  ],
+  "talks": [ { "id": "Abigail", "location": "BusStop", "start": 52000, "end": 52090, "how": "finished", "commands": [], "lines": [], "questions": [], "errors": [] } ]
+}
+```
+
+`how` is `finished` (the script reached its end), `skipped`, `interrupted` (the scenario ended or the location
+changed with the event still up) or `error` (the game halted the event). `commands` is one entry per command reached,
+not every tick a command waits. `lines` hold the text as shown (after the game's token and `@` replacement), one per
+dialogue page; `kind` is `speak`, `message` or `dialogue`. `errors` are the game's own event-command errors. `picked`
+counts from 0 (-1 if nothing was picked).
+
+### Villagers, date, clock and weather
+
+Everything here is put back when the scenario ends. Date, clock and weather are the whole world's, so they run only
+in a session launched for the play-test (never saved); elsewhere the scenario is skipped.
+
+| Member | What it does |
+|---|---|
+| `void PlaceNpc(NPC npc, GameLocation location, Vector2 tile, int facing)` | Puts a villager on a tile and holds them there (schedule paused). At the end they go back to where they were and carry on with their day. A blocked tile fails `<npc> placed on a free tile` but still places them. Placing the same villager twice keeps the first spot to go back to. |
+| `void SetFriendship(NPC npc, int points)` | Sets friendship points (250 a heart), creating the entry (met, not dating) if missing; clamped to 0 to 3500; negative throws. Turns `KeepProgress` on. |
+| `void SetDate(string season, int day, int year)` | Jumps to a date (`"spring"`, 14, 1); days played follows. It doesn't run DayEnding or DayStarted: for a real morning, set the day before and use `NewDay`. |
+| `IEnumerable<object?> SetClock(int time)` | Moves the clock (600 to 2600, in tens). Forward runs the game's ten-minute update once per tick, so every mod's TimeChanged, the lights and schedules follow. Back sets the time directly (the log warns schedules may be off). Yield every step. **2600 makes the player pass out**, which ends the launched session; stop at 2550 or earlier. |
+| `void SetWeather(string weather)` | Today's weather: `sun`, `rain`, `storm`, `snow`, `wind` or `greenrain`. |
+
+### Recording and maps
+
+| Member | What it does |
+|---|---|
+| `object RecordEvent(string name, int everyTicks = 6, int width = 0, int height = 0)` | Yield it, then play the event: it records the event up now (or the next to start) in the background until it ends, a frame every `everyTicks` ticks from the drawn screen (world, HUD, dialogue, menus). `width`/`height` resize the window for the recording like `Screenshot`. It writes `files/<scenario>/<name>.flipbook.html` (one file, frames embedded, play/pause, scrubber, arrow keys, 0.5x/1x/2x, the command, line and ♪ sounds under each frame, a command list that jumps; within 15 MB, dropping every second frame as often as needed) and `<name>.sheet.png` (48 frames, 6 across, captioned). Both go in the result's files, and it checks `recorded <name>: <n> frames, <s> s`. A second one while recording fails `already recording <name>`. It stops at 2000 frames or when the scenario ends. |
+| `string ExportLocation(GameLocation location, string name)` | Writes `<name>.map.json` (in the run's files) and returns its full path. The map picture `<name>.map.png` is vanilla game art, so it goes to `<Mod Master folder>/exports/maps/` on the PC only, never into the files or uploaded; the JSON says where it went. |
+
+Map JSON:
+
+```json
+{
+  "location": "BusStop", "width": 35, "height": 30, "tileSize": 16,
+  "legend": { "walkable": ".", "blocked": "#", "water": "~", "warp": "W", "door": "D" },
+  "grid": [ "####W###...", "#....D...." ],
+  "warps": [ { "x": -1, "y": 23, "target": "Farm", "targetX": 79, "targetY": 17 } ],
+  "doors": [ { "x": 10, "y": 7, "target": "Bus" } ],
+  "actions": [ { "x": 7, "y": 11, "property": "Action", "value": "BusTicket" } ],
+  "picture": "D:\\...\\Mods\\StardewModMaster\\exports\\maps\\busstop.map.png"
+}
+```
+
+Walkable (`.`) means passable and a farmer-sized box there collides with nothing. `W` wins over `D`, `D` over `~`.
+
+### Example: the bus stop scene
+
+```csharp
+tests.AddScenario("bus-stop", "Abigail's bus stop scene", Run, launchedOnly: true);
+
+IEnumerable<object?> Run(IPlayTest t)
+{
+    if (tests.ApiVersion < 4) { t.Skip("needs Mod Master's story API (version 4)"); yield break; }
+    var abigail = Game1.getCharacterFromName("Abigail");
+    t.SetDate("spring", 5, 1);
+    foreach (var s in t.SetClock(1200)) yield return s;   // one tick per ten minutes
+    t.SetWeather("sun");
+    t.SetFriendship(abigail, 500);                 // two hearts; turns KeepProgress on
+    Game1.warpFarmer("BusStop", 12, 23, 2);
+    yield return t.WaitTicks(30);
+
+    yield return t.RecordEvent("bus-stop");        // the event starts the tick after the warp
+    foreach (var s in t.PlayEvent(answers: "~fur")) yield return s;
+
+    t.ExpectProgress("+event {mod}_E1_BusStop, +mail {mod}_ChoseFur, friendship Abigail +80", prefix: "{mod}");
+    t.Check("Abigail asked about fur", t.StoryLog().Contains("Fur or feather?"));
+
+    t.MarkProgress();
+    foreach (var s in t.Talk(abigail)) yield return s;
+    t.ExpectProgress("");                          // small talk changes nothing
+}
+```
+
+When the scenario ends, the date, clock, weather, Abigail's friendship and every flag the event set go back.
+
+### Notes and choices made
+
+- One update tick is the smallest step the progress tracker sees (see the limit above).
+- `KeepProgress` turns on by itself for `PlayEvent`, `Talk` and `SetFriendship`.
+- `ExpectProgress` compares net changes; `+item X` with no count means any gain; `~modData` means the value changed.
+- `SetClock` to 2600 makes the player pass out (logged as a warning).
+- Mod Master's own scenarios `test-api-v4-progress`, `-progress-back`, `-event`, `-event-errors`, `-talk`, `-time`,
+  `-record`, `-export` and `cutscene-lab` play every member above, using `assets/test-event.txt`.
+- The cutscene lab (`mm_cutscene`) and the `cutscene` scenario are in [testing.md](testing.md#cutscene-lab-preview-an-event-script).
+
 ## Arguments
 
 `tests.Run(..., args: "cats=3;meow:pet-cat.slow=1")` or `-TestArgs` on the PC. Read them in a scenario with
@@ -299,3 +479,12 @@ signature in your copy, `GetApi` returns null and SMAPI logs why.
 proxy refuses to call into a class that isn't public. `tools/ProxyCheck` builds a copy of the interface file the way a
 mod does and calls the API through SMAPI's own proxy factory: build Mod Master (see CLAUDE.md), then
 `dotnet run --project tools/ProxyCheck -p:GamePath=<game DLLs>`. It prints `ALL OK` or each member that failed.
+
+## Changelog
+
+- **Version 4** (Mod Master 0.2.0): story and cutscenes: `KeepProgress`, `ProgressChanges`, `MarkProgress`,
+  `ExpectProgress`, `PlayEvent`, `Talk`, `StoryLog`, `PlaceNpc`, `SetFriendship`, `SetDate`, `SetClock`,
+  `SetWeather`, `RecordEvent`, `ExportLocation`; the cutscene lab (`mm_cutscene`, `mm_export_map`).
+- **Version 3**: rendering (`Render`, `RenderWorld`, `RenderMenu`, `Capture`, `CaptureFrames`, pictures and baselines).
+- **Version 2**: fights, dials, days and screenshots.
+- **Version 1**: scenarios, checks, waits and arguments.

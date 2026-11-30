@@ -35,7 +35,7 @@ public sealed class ModMasterTestApi : IModMasterTestApi
         Prefix = PlayTestIds.PrefixFor(caller.UniqueID);
     }
 
-    public int ApiVersion => 3;
+    public int ApiVersion => 4;
 
     public string Prefix { get; }
 
@@ -163,6 +163,22 @@ public sealed class PlayTestAdapter : IPlayTest
     public Rectangle UiArea(Rectangle uiArea) => c.UiArea(uiArea);
     public IRenderImage? LoadImage(string path) => c.LoadImage(path);
     public bool MatchesBaseline(IRenderImage image, string baseline, double maxChangedPercent = 0, int tolerance = 8) => c.MatchesBaseline(image, baseline, maxChangedPercent, tolerance);
+
+    // API version 4: story and cutscene testing
+    public void KeepProgress() => c.KeepProgress();
+    public string ProgressChanges() => c.ProgressChanges();
+    public void MarkProgress() => c.MarkProgress();
+    public bool ExpectProgress(string expected, string prefix = "") => c.ExpectProgress(expected, prefix);
+    public IEnumerable<object?> PlayEvent(string answers = "", bool skip = false, int timeoutTicks = 3600) => c.PlayEvent(answers ?? "", skip, timeoutTicks);
+    public IEnumerable<object?> Talk(NPC npc, string answers = "") => c.Talk(npc, answers ?? "");
+    public string StoryLog() => c.Story.ToJson();
+    public void PlaceNpc(NPC npc, GameLocation location, Vector2 tile, int facing) => c.PlaceNpc(npc, location, tile, facing);
+    public void SetFriendship(NPC npc, int points) => c.SetFriendship(npc, points);
+    public void SetDate(string season, int day, int year) => c.SetDate(season, day, year);
+    public IEnumerable<object?> SetClock(int time) => c.SetClock(time);
+    public void SetWeather(string weather) => c.SetWeather(weather);
+    public object RecordEvent(string name, int everyTicks = 6, int width = 0, int height = 0) => c.RecordEvent(name, everyTicks, width, height);
+    public string ExportLocation(GameLocation location, string name) => c.ExportLocation(location, name);
 }
 
 /// <summary>A fight bot as a mod sees it (<see cref="IFightBot"/>), bound to its boss.</summary>

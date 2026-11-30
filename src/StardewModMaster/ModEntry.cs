@@ -72,6 +72,7 @@ public sealed class ModEntry : Mod
         new Testing.DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
         combat = new CombatLab(helper, Monitor, config, Save);
         combat.Register();
+        EventWatch.Register(helper, Monitor);
 
         tester = new TestRunner(helper, Monitor, new TestServices
         {
@@ -89,6 +90,7 @@ public sealed class ModEntry : Mod
             Registry = playTests,
         });
         tester.Register();
+        new CutsceneLab(helper, Monitor, () => tester.Running).Register();
     }
 
     /// <summary>

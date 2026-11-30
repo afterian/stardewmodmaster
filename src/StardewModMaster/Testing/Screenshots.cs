@@ -64,6 +64,14 @@ internal sealed class Screenshots
 
     public bool CapturePending => pendingCapture != null;
 
+    /// <summary>A flipbook frame (test API v4: RecordEvent), taken at the next Rendered. Kept apart from the scenario's captures so a recording never holds the run.</summary>
+    private Action<PixelImage>? pendingFrame;
+
+    public bool FramePending => pendingFrame != null;
+
+    /// <summary>Takes the next drawn frame (world, HUD, dialogue and menus) for a flipbook.</summary>
+    public void RequestFrame(Action<PixelImage> taken) => pendingFrame = taken;
+
     /// <summary>
     /// The game draws the world into the back buffer (or its screen target) and the HUD and menus into a
     /// separate UI target (uiScreen), and only lays the UI over the world after mods' Rendered event. So at
@@ -71,12 +79,14 @@ internal sealed class Screenshots
     /// </summary>
     private void OnRendered(object? sender, RenderedEventArgs e)
     {
-        if (pending == null && pendingCapture == null)
+        if (pending == null && pendingCapture == null && pendingFrame == null)
             return;
         var shot = pending;
         var capture = pendingCapture;
+        var frame = pendingFrame;
         pending = null;
         pendingCapture = null;
+        pendingFrame = null;
         Layers layers;
         try
         {
@@ -87,6 +97,18 @@ internal sealed class Screenshots
             monitor.Log($"[self-test] reading the screen failed: {ex}", LogLevel.Warn);
             capture?.Failed?.Invoke(ex.GetBaseException().Message);
             return;
+        }
+
+        if (frame != null)
+        {
+            try
+            {
+                frame(layers.All());
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"[self-test] flipbook frame failed: {ex.Message}", LogLevel.Trace);
+            }
         }
 
         if (shot is { } s)

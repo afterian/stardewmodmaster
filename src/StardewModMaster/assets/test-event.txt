@@ -1,0 +1,15 @@
+# Mod Master's test event, for its own story play-tests (test API v4) and the cutscene scenario.
+# Tile positions are relative to the play-tester's scratch area (10 x 6 tiles); Mod Master offsets them there.
+# The question's first answer sets the mail flag mm_test_A, the second mm_test_B.
+# answers: 1
+none
+4 3
+farmer 4 4 0
+skippable
+addTemporaryActor Lewis 16 32 4 2 2 false Character MMTestLewis
+pause 300
+speak MMTestLewis "This is Mod Master's test event."
+quickQuestion Fur or feather?#Fur#Feather(break)addMailReceived mm_test_A(break)addMailReceived mm_test_B
+pause 200
+message "That's the end of the test event."
+end

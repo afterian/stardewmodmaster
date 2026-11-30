@@ -34,3 +34,7 @@ Desktop.ini
 
 # Self-test output
 selftest-report.txt
+
+# Cutscene lab and map exports (map pictures are game art: never commit them)
+exports/
+*.map.png

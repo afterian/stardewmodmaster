@@ -198,11 +198,12 @@ internal sealed partial class TestContext
         ApplyDialsHere();
     }
 
-    /// <summary>Puts back what the scenario changed for the whole run: the Combat lab dials and Debug tools. Called by the runner when a scenario ends, however it ends.</summary>
+    /// <summary>Puts back what the scenario changed for the whole run: the Combat lab dials and Debug tools, and everything the story members (test API v4) changed. Called by the runner when a scenario ends, however it ends.</summary>
     public void RestoreAfterScenario()
     {
         screenshotCount = 0;
         ClearRenders();
+        RestoreStory();
         if (dialsBefore == null)
             return;
         S.Config.CopyFrom(dialsBefore);
