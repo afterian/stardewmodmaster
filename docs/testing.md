@@ -105,6 +105,42 @@ Only issues opened by the repo's owner count, and a request only picks scenarios
 mods already in the pack: it never brings code to the PC. Read the answer with
 `gh api repos/afterian/stardewmodmaster/issues/<n>/comments --jq '.[-1].body'`.
 
+## Cutscene lab (preview an event script)
+
+Write an event in a text file and watch it in the open game (any save, not during a play-test, festival or another
+event). In the SMAPI console:
+
+- `mm_cutscene StardewAlchemy/cutscenes/intro.txt` plays it. **Save the file and it plays again** from the top, so
+  you can edit and watch. The path can be relative to the Mods folder, Mod Master's folder or the game folder.
+- `mm_cutscene <file> 12 4` starts at command 12 (everything before runs at 16x) and plays at 4x (speeds 1, 2, 4).
+- `mm_cutscene record <file>` plays it once and writes `<file>.flipbook.html` and `<file>.sheet.png` into
+  `Mods/StardewModMaster/exports/cutscenes/`.
+- `mm_cutscene stop` ends it.
+- `mm_export_map BusStop` (or no name: where you are) writes `busstop.map.json` and `busstop.map.png` into
+  `Mods/StardewModMaster/exports/maps/`.
+
+The file holds one command per line (joined with `/`) or the usual single slash-separated line. Lines starting with
+`#` are options or comments: `# location: BusStop` warps there first, `# answers: 2,~fur` answers questions (the
+answers syntax is in [test-api.md](test-api.md#cutscenes-and-conversations)), `# offset: 0 0` moves the tile
+numbers. Script errors show on the HUD as they happen. The event is never marked as seen. Mod Master's own example
+is `Mods/StardewModMaster/assets/test-event.txt`.
+
+**From anywhere:** the `cutscene` scenario (only when named, launched sessions only) plays a script and records a
+flipbook into the run's files, so Claude in the cloud can preview a scene without anyone at the PC:
+
+```bash
+gh api repos/afterian/stardewmodmaster/issues -f title="Play-test: preview intro" -f 'labels[]=play-test' \
+  -f body='{ "only": "cutscene", "args": "script=StardewAlchemy/cutscenes/intro.txt;answers=~fur", "minutes": 10, "pack": true }'
+```
+
+`script=` is relative to the Mods folder (a pack mod's folder, such as `StardewAlchemy/cutscenes/intro.txt`);
+`location=` and `answers=` override the file's options. The answer on the issue links the run's zip, which holds the
+flipbook.
+
+**Exported maps:** the map JSON can be uploaded and committed, but the `.map.png` pictures are the game's own art
+and the repos are public, so they stay in `Mods/StardewModMaster/exports/maps/` on the PC and are never uploaded or
+committed (`exports/` is in `.gitignore`).
+
 ## Combat lab (tuning Stardew Baddies)
 
 Turn on **Debug tools** (F8 or both thumbsticks): the settings menu then shows a **Combat lab** section. Everything

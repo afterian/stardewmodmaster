@@ -51,7 +51,7 @@ var registry = Make("ScenarioRegistry");
 var manifest = System.Reflection.DispatchProxy.Create<StardewModdingAPI.IManifest, FakeManifest>();
 var monitor = System.Reflection.DispatchProxy.Create<StardewModdingAPI.IMonitor, QuietProxy>();
 var api = Proxy<IModMasterTestApi>(Make("ModMasterTestApi", manifest, registry, null, monitor));
-Ok("ApiVersion through the proxy", api.ApiVersion == 3, api.ApiVersion.ToString());
+Ok("ApiVersion through the proxy", api.ApiVersion == 4, api.ApiVersion.ToString());
 Ok("Prefix through the proxy", api.Prefix == "proxycheck", api.Prefix);
 IPlayTest? seen = null;
 Ok("AddScenario takes a callback", api.AddScenario("look", "Looks", t => { seen = t; return Array.Empty<object?>(); }));
@@ -90,6 +90,28 @@ Ok("Beside takes a picture handed back", a.Beside(b, 1).Width == 17);
 var diff = b.Compare(a, 0);
 Ok("Compare takes a picture handed back", diff.ChangedPixels == 1 && diff.SameSize && diff.ChangedArea == new Rectangle(0, 0, 1, 1), diff.Summary);
 Ok("Compare's summary and numbers", diff.MaxDelta == 255 && diff.ChangedPercent > 2 && diff.Summary.Contains("1 of 48"));
+
+// ---- Story and cutscene members (API version 4) on IPlayTest. There's no game here, so most of them stop with the
+// game's own exception; what matters is that the call reached Mod Master's code through the proxy (a proxy that
+// can't map a member fails with MissingMethodException, InvalidCastException or similar before that).
+bool Reached(Exception e) => e is not (MissingMethodException or InvalidCastException or TypeLoadException or NotImplementedException or EntryPointNotFoundException)
+    && (e.StackTrace ?? "").Contains("StardewModMaster.");
+void Story(string what, Action act) => Try(what, act, Reached);
+void Lazy(string what, Func<IEnumerable<object?>> start) => Try(what, () => start().GetEnumerator().MoveNext(), Reached);
+Story("KeepProgress", () => t.KeepProgress());
+Story("ProgressChanges", () => _ = t.ProgressChanges());
+Story("MarkProgress", () => t.MarkProgress());
+Story("ExpectProgress", () => _ = t.ExpectProgress("+mail x", ""));
+Lazy("PlayEvent", () => t.PlayEvent("1", false, 60));
+Lazy("Talk", () => t.Talk(null!, ""));
+Story("StoryLog", () => _ = t.StoryLog());
+Story("PlaceNpc", () => t.PlaceNpc(null!, null!, Vector2.Zero, 2));
+Story("SetFriendship", () => t.SetFriendship(null!, 250));
+Story("SetDate", () => t.SetDate("spring", 1, 1));
+Lazy("SetClock", () => t.SetClock(900));
+Story("SetWeather", () => t.SetWeather("rain"));
+Story("RecordEvent", () => _ = t.RecordEvent("proxy", 6, 0, 0));
+Story("ExportLocation", () => _ = t.ExportLocation(null!, "proxy"));
 
 Console.WriteLine(fails == 0 ? "ALL OK" : $"{fails} FAILED");
 return fails == 0 ? 0 : 1;

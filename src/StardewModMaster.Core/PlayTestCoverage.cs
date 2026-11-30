@@ -16,6 +16,7 @@ public static class PlayTestCoverage
     {
         "coverage", "startup", "pack", "online", "settings-menu", "speed", "morning", "morning-farm", "krobus-shop", "skull-elevator", "keep-items", "creative", "combat-lab", "report", "test-api", "render-api",
         "baddies-floor10", "baddies-dodge", "baddies-hits", "baddies-kill",
+        "test-api-v4-progress", "test-api-v4-progress-back", "test-api-v4-event", "test-api-v4-event-errors", "test-api-v4-talk", "test-api-v4-time", "test-api-v4-record", "test-api-v4-export", "cutscene", "cutscene-lab",
     };
 
     private static PlayTestFeature F(string id, string what, params string[] scenarios) => new(id, what, scenarios);
@@ -48,5 +49,10 @@ public static class PlayTestCoverage
         F("config", "config.json loads, is in range and every setting has a menu line", "startup"),
         F("test-api", "The test API other mods use: SetDials puts everything back, Screenshot saves on every run, Bot styles, NewDay moves the date without saving", "test-api"),
         F("render-api", "The render API other mods use to see their own drawing: Render, RenderWorld and RenderMenu draw offscreen with the game's code and put its draw state back; Capture and CaptureFrames keep what the player sees; pictures compare, save, load and match baselines", "render-api"),
+        F("story-progress", "Test API v4 story progress: KeepProgress puts flags, mail, quests, friendship and items back; ProgressChanges and ExpectProgress see what an event or talk changed", "test-api-v4-progress", "test-api-v4-progress-back"),
+        F("story-events", "Test API v4 cutscenes: PlayEvent plays an event to its end (answers, skip, timeout), StoryLog records commands, lines, choices and errors; Talk reads a villager's dialogue", "test-api-v4-event", "test-api-v4-event-errors", "test-api-v4-talk"),
+        F("story-world", "Test API v4 world setup: PlaceNpc, SetFriendship, SetDate, SetClock and SetWeather, all put back after the scenario", "test-api-v4-talk", "test-api-v4-time"),
+        F("story-preview", "Test API v4 previews: RecordEvent writes a flipbook and contact sheet; ExportLocation writes a map grid (picture kept on the PC)", "test-api-v4-record", "test-api-v4-export"),
+        F("cutscene-lab", "Cutscene lab: mm_cutscene plays, reloads, records and stops an event file; mm_export_map; the cutscene scenario plays a script from a play-test issue", "cutscene-lab", "cutscene"),
     };
 }

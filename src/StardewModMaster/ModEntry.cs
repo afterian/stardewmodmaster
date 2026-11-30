@@ -90,6 +90,7 @@ public sealed class ModEntry : Mod
             Registry = playTests,
         });
         tester.Register();
+        new CutsceneLab(helper, Monitor, () => tester.Running).Register();
     }
 
     /// <summary>
