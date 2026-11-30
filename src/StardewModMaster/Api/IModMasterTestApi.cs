@@ -22,7 +22,7 @@ namespace StardewModMaster.Api;
 /// <summary>Mod Master's play-test tool, as one mod sees it (each mod gets its own copy, which knows who called).</summary>
 public interface IModMasterTestApi
 {
-    /// <summary>3 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot; 3 added rendering: Render, RenderWorld, RenderMenu, Capture, CaptureFrames, Captured, CapturedFrames, ScreenArea, UiArea, LoadImage, MatchesBaseline, and IRenderImage / IRenderDiff). Check it before using a member added later.</summary>
+    /// <summary>4 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot; 3 added rendering: Render, RenderWorld, RenderMenu, Capture, CaptureFrames, Captured, CapturedFrames, ScreenArea, UiArea, LoadImage, MatchesBaseline, and IRenderImage / IRenderDiff; 4 added story and cutscene testing: KeepProgress, ProgressChanges, MarkProgress, ExpectProgress, PlayEvent, Talk, StoryLog, PlaceNpc, SetFriendship, SetDate, SetClock, SetWeather, RecordEvent, ExportLocation). Check it before using a member added later.</summary>
     int ApiVersion { get; }
 
     /// <summary>The short name your scenarios are filed under: afterian.StardewMeow -> "meow", so "pet-cat" runs as "meow:pet-cat".</summary>
@@ -297,6 +297,77 @@ public interface IPlayTest
     /// as the baseline (then copy it into your mod's source so it ships with the mod).
     /// </summary>
     bool MatchesBaseline(IRenderImage image, string baseline, double maxChangedPercent = 0, int tolerance = 8);
+
+    // ---- Added in API version 4: story and cutscene testing (see docs/test-api.md) ----
+
+    /// <summary>
+    /// Keeps the player's progress (events seen, mail, mailbox, tomorrow's mail, quests, friendship, conversation
+    /// topics, answered questions, trigger actions, modData) and puts it all back when the scenario ends, however it
+    /// ends. PlayEvent, Talk and SetFriendship turn it on by themselves. Calling it twice does nothing.
+    /// </summary>
+    void KeepProgress();
+
+    /// <summary>
+    /// What changed in the player's progress since the scenario started (or since <see cref="MarkProgress"/>), as a
+    /// JSON array, oldest first: [{kind, key, change, from, to, tick, during, how}] ("[]" when nothing changed). Kinds:
+    /// event, mail, mailbox, mailTomorrow, quest, friendship, dialogueEvent, answered, trigger, modData, item.
+    /// </summary>
+    string ProgressChanges();
+
+    /// <summary>Starts a new baseline for <see cref="ProgressChanges"/> and <see cref="ExpectProgress"/> (not for what KeepProgress puts back).</summary>
+    void MarkProgress();
+
+    /// <summary>
+    /// Records one check: exactly these changes since the baseline, among keys that start with <paramref name="prefix"/>.
+    /// <paramref name="expected"/> is comma-separated: "+event {mod}_E1, +mail {mod}_Note, quest 12 completed,
+    /// friendship Abigail +80, friendship Abigail &gt;= +50, +item (O){mod}_Tuft, +modData {mod}/step". {mod} is your mod's
+    /// unique ID; "" means nothing changed. A failure lists what's missing and what wasn't expected.
+    /// </summary>
+    bool ExpectProgress(string expected, string prefix = "");
+
+    /// <summary>
+    /// Plays the current event (or the one about to start) to its end like a player: clicks each dialogue box once it
+    /// has typed out, answers questions from <paramref name="answers"/> ("2,~fur,#SA_Ask,*": by number from 1, by words
+    /// in the choice, by response key, or the first), or with <paramref name="skip"/> clicks the game's own skip button.
+    /// Records the checks "event &lt;id&gt; ended" and "event &lt;id&gt; ran without script errors". Yield every step.
+    /// </summary>
+    IEnumerable<object?> PlayEvent(string answers = "", bool skip = false, int timeoutTicks = 3600);
+
+    /// <summary>Talks to a villager the way a player does (they must be in the player's location) and clicks through what they say, answering questions as PlayEvent does. Yield every step.</summary>
+    IEnumerable<object?> Talk(NPC npc, string answers = "");
+
+    /// <summary>Every event and conversation in this scenario, as JSON {events: [...], talks: [...]}: commands, lines, questions and answers, script errors, and how each ended (docs/test-api.md).</summary>
+    string StoryLog();
+
+    /// <summary>Puts a villager on a tile and holds them there (schedule paused) until the scenario ends, when they go back to their day.</summary>
+    void PlaceNpc(NPC npc, GameLocation location, Vector2 tile, int facing);
+
+    /// <summary>Sets friendship points with a villager (250 a heart, 0 to 3500). Put back when the scenario ends.</summary>
+    void SetFriendship(NPC npc, int points);
+
+    /// <summary>Jumps to a date ("spring", 14, 1) without running DayEnding or DayStarted. Launched sessions only. Put back when the scenario ends.</summary>
+    void SetDate(string season, int day, int year);
+
+    /// <summary>Moves the clock to a time (2000 = 8 PM). Forward runs every ten minutes the game's way, so every mod's TimeChanged runs. Launched only. Put back when the scenario ends. Yield every step.</summary>
+    IEnumerable<object?> SetClock(int time);
+
+    /// <summary>Today's weather here: sun, rain, storm, snow, wind or greenrain. Launched sessions only. Put back when the scenario ends.</summary>
+    void SetWeather(string weather);
+
+    /// <summary>
+    /// Records the event that is playing (or the next one to start) until it ends, into one self-contained
+    /// &lt;name&gt;.flipbook.html (watch it on a phone) and a &lt;name&gt;.sheet.png in files/&lt;scenario&gt;/. A frame every
+    /// <paramref name="everyTicks"/> ticks; <paramref name="width"/> x <paramref name="height"/> resizes the window while
+    /// it records (0 keeps it). Yield it, then play the event: <c>yield return t.RecordEvent("bus stop");</c>
+    /// </summary>
+    object RecordEvent(string name, int everyTicks = 6, int width = 0, int height = 0);
+
+    /// <summary>
+    /// Writes the location's walkable grid, warps, doors and action tiles as &lt;name&gt;.map.json (in the run's files,
+    /// uploaded) and its map picture as &lt;name&gt;.map.png (kept on this PC only, in Mod Master's exports/maps/).
+    /// Returns the JSON file's full path.
+    /// </summary>
+    string ExportLocation(GameLocation location, string name);
 }
 
 /// <summary>

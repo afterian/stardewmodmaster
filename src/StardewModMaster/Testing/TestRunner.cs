@@ -586,6 +586,7 @@ internal sealed class TestRunner
             var s = scenarios[index];
             ctx!.Scenario = s.Id;
             ctx.ScenarioMod = s.Mod;
+            ctx.BeginScenario();
             pendingCapture = null;
             shots.CancelCapture();
             scenarioStarted = DateTime.Now;
