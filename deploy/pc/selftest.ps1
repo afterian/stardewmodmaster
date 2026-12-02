@@ -10,12 +10,17 @@
 #   deploy\selftest.bat -Only pack,speed            only these scenarios
 #   deploy\selftest.bat -Save "Farm_123456789"      this save instead of the latest
 #   deploy\selftest.bat -Slow           slow, with a screenshot at each shown step
-#   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build (off: -Watcher off)
+#   deploy\selftest.bat -Pack -Only meow:* -TestArgs "cats=3"   another mod's own play-tests (test API), with arguments
+#   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build of Mod Master and of
+#                                       the pack mods that list play-tests in deploy\mods.json (off: -Watcher off)
 #   deploy\selftest.bat -Pack -Only boss-trials              Stardew Baddies' boss trials (every boss)
 #   deploy\selftest.bat -Pack -Only boss-trials -Boss Mudmaw,Guest     just these bosses
 #   deploy\selftest.bat -Pack -AddMods C:\path\StardewBaddies.zip    use this build of a mod instead of the pack's
 #
-# Exit code: 0 all passed, 1 something failed, 2 couldn't run (game open, timeout, build failed).
+# With -Publish (the watcher uses it) the result is a pc-selftest tick or cross on the commit, and the report,
+# logs, fight log and screenshots go to this repo's "selftest-results" release (see docs/testing.md).
+#
+# Exit code: 0 all passed (or all skipped), 1 something failed, 2 couldn't run (timeout, build failed), 3 the game is open (try later).
 # Windows PowerShell 5.1.
 param(
   [string]$Source = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
@@ -23,14 +28,18 @@ param(
   [string]$GamePath = "",
   [int]$TimeoutMinutes = 6,
   [string]$Save = "",            # save folder name; default: the most recently played save
-  [string]$Only = "",            # comma-separated scenario IDs; default: all
+  [string]$Only = "",            # comma-separated scenario IDs (meow:* = all of one mod's); default: all
+  [string]$TestArgs = "",        # run arguments, "name=value;scenario.name=value" (IPlayTest.Arg)
   [switch]$Slow,                 # pause and take a screenshot at each shown step (selftest\shots)
   [switch]$Online,               # check Steam's online services even though Steam doesn't start the game here
   [switch]$Pack,                 # add the rest of the pack (downloaded from the test-latest release)
   [string]$AddMods = "",         # comma-separated mod zips to add (they replace the pack's copy of the same mod)
   [string]$Boss = "",            # boss-trials: comma-separated boss IDs; default: every boss
   [string]$Commit = "",          # with -Publish: the commit to mark
-  [switch]$Publish,              # set a pc-selftest tick/cross on the commit
+  [string]$StatusRepo = "",      # with -Publish: the repo that commit is in (default: Mod Master's)
+  [string]$ResultName = "StardewModMaster",   # with -Publish: name of the results on the selftest-results release
+  [switch]$Publish,              # set a pc-selftest tick/cross on the commit and upload the results
+  [switch]$NoStatus,             # with -Publish: upload the results but leave the commit's tick alone (play-test requests)
   [ValidateSet("", "on", "off")][string]$Watcher = ""
 )
 $ErrorActionPreference = "Continue"
@@ -69,8 +78,8 @@ if (-not $GamePath) { Done 2 "Game path not found. Run deploy\setup-pc.bat or pa
 $smapi = Join-Path $GamePath "StardewModdingAPI.exe"
 if (-not (Test-Path $smapi)) { Done 2 "SMAPI not found at $smapi. Pass -GamePath." }
 
-if (Get-Process -Name "StardewModdingAPI", "Stardew Valley" -ErrorAction SilentlyContinue) {
-  Done 2 "Stardew Valley is already running. Close it and run the self-test again."
+if (Test-GameOpen) {
+  Done 3 "Stardew Valley is already running. Close it and run the self-test again."
 }
 
 # ---- Build (or take the given zip)
@@ -140,8 +149,9 @@ $env:SMM_SELFTEST_REPORT = $report
 $env:SMM_SELFTEST_EXPECT = ($expect -join ",")
 $env:SMM_SELFTEST_SAVE = $Save
 $env:SMM_SELFTEST_ONLY = $Only
+$env:SMM_SELFTEST_ARGS = $TestArgs
 $shots = Join-Path $work "shots"
-if ($Slow) { if (Test-Path $shots) { Remove-Item $shots -Recurse -Force } }
+if (Test-Path $shots) { Remove-Item $shots -Recurse -Force }   # only this run's screenshots get uploaded
 $env:SMM_SELFTEST_SHOTS = $shots
 $env:SMM_SELFTEST_HOLD = ""
 $env:SMM_SELFTEST_SLOW = $(if ($Slow) { "1" } else { "" })
@@ -158,7 +168,7 @@ if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
   Get-Process -Name "Stardew Valley" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
-Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW, Env:SMM_SELFTEST_ONLINE, Env:SMM_SELFTEST_BOSS -ErrorAction SilentlyContinue
+Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_ARGS, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW, Env:SMM_SELFTEST_ONLINE, Env:SMM_SELFTEST_BOSS -ErrorAction SilentlyContinue
 
 $smapiLog = Join-Path $env:APPDATA "StardewValley\ErrorLogs\SMAPI-latest.txt"
 if (Test-Path $smapiLog) { Copy-Item $smapiLog (Join-Path $work "SMAPI-latest.txt") -Force }
@@ -172,7 +182,8 @@ if ((Test-Path $report) -and ((Get-Item $report).LastWriteTime -ge $started)) {
   Write-Host $text
   $line = ($text -split "`n" | Where-Object { $_ -like "SMM-SELFTEST RESULT:*" } | Select-Object -First 1)
   if ($line) { $summary = $line.Trim() }
-  $code = if ($line -like "*RESULT: PASS*") { 0 } else { 1 }
+  # SKIP: every scenario was skipped (none failed); not a failure.
+  $code = if ($line -like "*RESULT: PASS*" -or $line -like "*RESULT: SKIP*") { 0 } else { 1 }
   $crash = Join-Path $work "selftest-crash.txt"
   if (Test-Path $crash) { Write-Host "Where it stopped (also in $crash):" -ForegroundColor Yellow; Get-Content $crash | Select-Object -First 40 | Write-Host }
   # SMAPI errors from any mod, so a pack problem shows up here too.
@@ -199,7 +210,9 @@ if ($Publish) {
   $sha = $Commit
   if (-not $sha) { $sha = (git -C $Source rev-parse HEAD).Trim() }
   $state = if ($code -eq 0) { "success" } else { "failure" }
-  Set-CommitStatus $s.Repo $sha $state $(if ($code -eq 0) { "Self-test passed." } else { "Self-test failed. See the local report." }) "pc-selftest"
+  $on = if ($StatusRepo) { $StatusRepo } else { $s.Repo }
+  if (-not $NoStatus) { Set-CommitStatus $on $sha $state $(if ($code -eq 0) { "Play-test passed. $summary" } else { "Play-test failed. $summary" }) "pc-selftest" }
+  Publish-SelfTestResults $s.Repo $sha $ResultName $work $mods
 }
 
 Done $code $summary

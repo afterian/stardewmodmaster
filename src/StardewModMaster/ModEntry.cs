@@ -24,9 +24,12 @@ public sealed class ModEntry : Mod
     private SpeedTweak speed = null!;
     private KrobusShop krobus = null!;
     private SkullElevator skull = null!;
+    private KeepItemsOnDeath keepItems = null!;
+    private CreativeCatalogs catalogs = null!;
     private PackInfo pack = null!;
     private Diagnostics diagnostics = null!;
     private TestRunner tester = null!;
+    private readonly ScenarioRegistry playTests = new();
     private CombatLab combat = null!;
     private IGenericModConfigMenuApi? gmcm;
 
@@ -53,6 +56,9 @@ public sealed class ModEntry : Mod
         krobus.Register();
         skull = new SkullElevator(config);
         skull.Register(helper);
+        keepItems = new KeepItemsOnDeath(config, Monitor);
+        keepItems.Register(helper);
+        catalogs = new CreativeCatalogs(helper, config, Monitor);
         var morning = new MorningTweaks(Monitor, config);
         morning.Register(helper);
         pack = new PackInfo(helper, Monitor, config);
@@ -66,6 +72,7 @@ public sealed class ModEntry : Mod
         new Testing.DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
         combat = new CombatLab(helper, Monitor, config, Save);
         combat.Register();
+        EventWatch.Register(helper, Monitor);
 
         tester = new TestRunner(helper, Monitor, new TestServices
         {
@@ -73,14 +80,24 @@ public sealed class ModEntry : Mod
             Speed = speed,
             Krobus = krobus,
             Skull = skull,
+            KeepItems = keepItems,
+            Catalogs = catalogs,
             Morning = morning,
             Pack = pack,
             Diagnostics = diagnostics,
             Combat = combat,
             OpenMenu = OpenMenu,
+            Registry = playTests,
         });
         tester.Register();
+        new CutsceneLab(helper, Monitor, () => tester.Running).Register();
     }
+
+    /// <summary>
+    /// The test API (Api/IModMasterTestApi.cs) other mods use to add and run their own play-tests. Each mod gets its
+    /// own copy, so its scenarios are filed under its name.
+    /// </summary>
+    public override object? GetApi(IModInfo mod) => new ModMasterTestApi(mod.Manifest, playTests, tester, Monitor);
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
     {
@@ -104,7 +121,7 @@ public sealed class ModEntry : Mod
     {
         if (Game1.activeClickableMenu is SettingsMenu open)
             return open;
-        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions(), combat.Actions());
+        var menu = new SettingsMenu(config, Save, pack.Lines(), gmcm != null, DebugActions(), combat.Actions(), () => catalogs.Actions());
         if (Game1.activeClickableMenu is TitleMenu)
             TitleMenu.subMenu = menu;
         else

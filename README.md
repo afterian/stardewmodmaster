@@ -2,6 +2,8 @@
 
 **[Steam Deck installer](deploy/deck/Install-Stardew-ModMaster.desktop)**: on the Deck in Desktop Mode, open this link and tap the **Download raw file** button (arrow icon, top right of the file), then double-click the file in Downloads. Full steps: [Steam Deck setup](docs/steam-deck-setup.md).
 
+**Friend joining from a Windows PC (just playing, no building):** [docs/player-install.md](docs/player-install.md).
+
 Two things in one repo:
 
 1. **The mod pack loader.** Your PC builds every mod in [`deploy/mods.json`](deploy/mods.json) when it gets a new commit and publishes them to this repo's `test-latest` release. Each Steam Deck installs the newest build of every mod each time Stardew starts. See [deploy/README.md](deploy/README.md).
@@ -12,8 +14,10 @@ Two things in one repo:
 | Setting | Default | What it does |
 |---|---|---|
 | Speed bonus | 1 | Extra walking and running speed (0 = off, 1 is about a coffee, up to 5). |
+| Keep items when you faint | On | Fainting doesn't cost items or gold; whatever the game takes is given back when you wake up. |
 | Skull Cavern elevator | On | Going into the Skull Cavern opens an elevator like the Mines one: a stop every 5 levels up to 100, then every 50 (1000+ levels, in pages). |
 | Auto-Petter at Krobus | On | Krobus sells the Auto-Petter in the sewers for 200,000g. |
+| Creative mode | Off | Shows a free catalog in the Mod Master menu for every mod that adds items, plus the base game. |
 | Pet animals each morning | Off | Pets every farm animal nobody has petted yet, like an Auto-Petter everywhere. |
 | Fill pet bowls each morning | Off | Fills every pet water bowl. |
 | Fences never break | Off | Repairs every fence and gate to full health each morning. |

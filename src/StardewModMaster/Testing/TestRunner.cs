@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewModMaster.Core;
 using StardewValley;
 using StardewValley.Menus;
 
@@ -34,6 +35,8 @@ internal sealed class TestRunner
 
     private readonly Screenshots shots;
     private Run? run;
+    private Action<string>? runDone;
+    private bool runShowsOnScreen;
     private bool loadRequested;
     private int readyTicks;
     private int titleTicks;
@@ -49,11 +52,17 @@ internal sealed class TestRunner
     /// <summary>True while a run is going.</summary>
     public bool Running => run != null;
 
+    /// <summary>The last finished run's result as JSON ("" before the first).</summary>
+    public string LastResultJson { get; private set; } = "";
+
+    private ScenarioRegistry Registry => services.Registry;
+
     public void Register()
     {
         helper.ConsoleCommands.Add("smm_selftest",
             "Run the in-game self-test in a scratch location and write a pass/fail report.\n"
             + "Usage: smm_selftest [scenario ...] | smm_selftest list\n"
+            + "Scenarios other mods added run as <mod>:<id>; 'meow:*' runs all of one mod's.\n"
             + "Never saves; your backpack and position are put back afterwards. Scenarios that change the whole farm only run in a session launched by deploy/pc/selftest.ps1.",
             OnCommand);
         helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
@@ -76,8 +85,8 @@ internal sealed class TestRunner
     {
         if (args.FirstOrDefault() == "list")
         {
-            foreach (var s in Scenarios.All)
-                monitor.Log($"  {s.Id,-14} {s.Title}{(s.ThrowawayOnly ? " (launched sessions only)" : "")}", LogLevel.Info);
+            foreach (var s in Registry.All)
+                monitor.Log($"  {s.Id,-20} {s.Title}{(s.ThrowawayOnly ? " (launched sessions only)" : "")}{(s.OnlyWhenNamed ? " (only when named)" : "")}{(s.Mod.Length > 0 ? " [" + s.Mod + "]" : "")}", LogLevel.Info);
             return;
         }
         if (!Context.IsWorldReady)
@@ -90,13 +99,33 @@ internal sealed class TestRunner
             monitor.Log("The self-test is already running.", LogLevel.Warn);
             return;
         }
-        var unknown = args.Where(a => Scenarios.All.All(s => s.Id != a)).ToList();
+        var selector = ScenarioSelector.From(args);
+        var unknown = selector.Unmatched(Registry.All.Select(s => s.Id));
         if (unknown.Count > 0)
         {
             monitor.Log($"Unknown scenario(s): {string.Join(", ", unknown)}. Try smm_selftest list.", LogLevel.Warn);
             return;
         }
-        Start(args);
+        Start(selector, ArgsFromEnvironment(), null, null, showOnScreen: true);
+    }
+
+    /// <summary>
+    /// Starts a run for another mod (the test API's Run). Returns why it couldn't start, or null when it started.
+    /// </summary>
+    public string? StartFor(string who, ScenarioSelector selector, PlayTestArgs args, Action<string>? onDone, Action<string>? onEvent)
+    {
+        if (!Context.IsWorldReady)
+            return "load a save first";
+        if (run != null)
+            return "a play-test is already running";
+        var unknown = selector.Unmatched(Registry.All.Select(s => s.Id));
+        if (unknown.Count > 0)
+            return $"no scenario matches {string.Join(", ", unknown.Select(u => "'" + u + "'"))} (known: {string.Join(", ", Registry.All.Select(s => s.Id))})";
+        if (Registry.Pick(selector).Count == 0)
+            return "every scenario named only runs when named exactly";
+        monitor.Log($"{Marker}: {who} started a play-test: {string.Join(",", selector.Patterns)}", LogLevel.Info);
+        Start(selector, args, onDone, onEvent, showOnScreen: false);
+        return null;
     }
 
     /// <summary>Starts a run now (the settings menu's Debug button). False if one is running or no save is loaded.</summary>
@@ -104,14 +133,18 @@ internal sealed class TestRunner
     {
         if (run != null || !Context.IsWorldReady)
             return false;
-        Start(only);
+        Start(ScenarioSelector.From(only), ArgsFromEnvironment(), null, null, showOnScreen: true);
         return true;
     }
 
-    private void Start(IReadOnlyCollection<string> only)
+    private static PlayTestArgs ArgsFromEnvironment() => PlayTestArgs.Parse(Environment.GetEnvironmentVariable("SMM_SELFTEST_ARGS"));
+
+    private void Start(ScenarioSelector selector, PlayTestArgs args, Action<string>? onDone, Action<string>? onEvent, bool showOnScreen)
     {
-        var chosen = Scenarios.All.Where(s => only.Count == 0 ? !s.OnlyWhenNamed : only.Contains(s.Id)).ToList();
-        run = new Run(helper, monitor, services, chosen, throwaway: auto, shots, ReportPath());
+        var chosen = Registry.Pick(selector);
+        runDone = onDone;
+        runShowsOnScreen = showOnScreen;
+        run = new Run(helper, monitor, services, chosen, throwaway: auto, shots, ReportPath(), args, onEvent);
         monitor.Log($"{Marker}: starting {chosen.Count} scenarios.", LogLevel.Info);
     }
 
@@ -125,12 +158,26 @@ internal sealed class TestRunner
                 var report = run.Finish(keep);
                 run = null;
                 WriteReport(report);
+                LastResultJson = report.ToJson();
+                var done = runDone;
+                runDone = null;
+                if (done != null)
+                {
+                    try
+                    {
+                        done(LastResultJson);
+                    }
+                    catch (Exception ex)
+                    {
+                        monitor.Log($"[self-test] the mod that started this play-test threw when given the result: {ex}", LogLevel.Error);
+                    }
+                }
                 if (keep)
                 {
                     monitor.Log($"{Marker}: finished; the game stays open on the built base. Nothing will be saved: sleeping or saving closes the game.", LogLevel.Info);
                     Game1.addHUDMessage(new HUDMessage("Play-test done. This session is never saved.", HUDMessage.newQuest_type));
                 }
-                else if (!auto)
+                else if (!auto && runShowsOnScreen)
                     ShowOnScreen(report);
                 else if (auto)
                     Quit(report.Failed == 0 && report.Crashed == 0 ? 0 : 1);
@@ -182,8 +229,10 @@ internal sealed class TestRunner
         if (++readyTicks < 180 || !Context.IsPlayerFree)
             return;
         readyTicks = -1;
-        var only = (Environment.GetEnvironmentVariable("SMM_SELFTEST_ONLY") ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-        Start(only);
+        var selector = ScenarioSelector.Parse(Environment.GetEnvironmentVariable("SMM_SELFTEST_ONLY"));
+        foreach (string missing in selector.Unmatched(Registry.All.Select(s => s.Id)))
+            monitor.Log($"{Marker}: no scenario matches '{missing}' (is that mod in the Mods folder?).", LogLevel.Warn);
+        Start(selector, ArgsFromEnvironment(), null, null, showOnScreen: false);
     }
 
     /// <summary>The save named by SMM_SELFTEST_SAVE, else the most recently played one.</summary>
@@ -255,7 +304,11 @@ internal sealed class TestRunner
         private readonly List<Scenario> scenarios;
         private readonly bool throwaway;
         private readonly List<CheckResult> results = new();
-        private readonly List<(string Id, string Status, string Detail)> outcomes = new();
+        private readonly List<Outcome> outcomes = new();
+        private readonly PlayTestArgs args;
+        private readonly Action<string>? events;
+        private readonly string filesDir;
+        private DateTime scenarioStarted;
         private readonly DateTime started = DateTime.Now;
 
         // What to put back.
@@ -279,10 +332,31 @@ internal sealed class TestRunner
         private readonly Screenshots shots;
         private readonly string crashPath;
         private ShotStep? pendingShot;
+        private CaptureStep? pendingCapture;
+        private Point? windowBefore;
+        private bool resized;
 
-        public Run(IModHelper helper, IMonitor monitor, TestServices services, List<Scenario> scenarios, bool throwaway, Screenshots shots, string reportPath)
+        /// <summary>Sets the game window's size (windowed mode; in full screen the game keeps the screen's size).</summary>
+        private void ResizeWindow(int width, int height)
+        {
+            try
+            {
+                Game1.game1.SetWindowSize(width, height);
+                ctx?.Log($"window size {width}x{height}");
+            }
+            catch (Exception e)
+            {
+                ctx?.Log($"couldn't set the window to {width}x{height}: {e.Message}", LogLevel.Warn);
+            }
+        }
+
+        public Run(IModHelper helper, IMonitor monitor, TestServices services, List<Scenario> scenarios, bool throwaway, Screenshots shots, string reportPath, PlayTestArgs args, Action<string>? events)
         {
             this.shots = shots;
+            this.args = args;
+            this.events = events;
+            filesDir = Path.Combine(Path.GetDirectoryName(reportPath) ?? ".", "files");
+            try { if (Directory.Exists(filesDir)) Directory.Delete(filesDir, recursive: true); } catch { }
             crashPath = Path.Combine(Path.GetDirectoryName(reportPath) ?? ".", "selftest-crash.txt");
             try { File.Delete(crashPath); } catch { }
             this.helper = helper;
@@ -305,7 +379,26 @@ internal sealed class TestRunner
                 return Setup();
 
             if (shots.Busy)
-                return false; // let the screenshot be taken before anything changes
+            {
+                // Let the screenshot be taken before anything changes. A capture the game never draws (5 seconds
+                // with no frame) ends with a failed check rather than holding the run.
+                if (pendingCapture != null && shots.CapturePending && ++pendingCapture.Waited > 300)
+                {
+                    shots.CancelCapture();
+                    pendingCapture.Error = "the game drew no frame for 5 seconds";
+                    ctx.FinishCapture(pendingCapture);
+                    pendingCapture = null;
+                }
+                return false;
+            }
+            if (windowBefore is { } size && pendingShot == null)
+            {
+                // The sized shot is taken: put the window back and let it settle.
+                windowBefore = null;
+                ResizeWindow(size.X, size.Y);
+                waitTicks = 20;
+                return false;
+            }
             if (waitTicks > 0)
             {
                 waitTicks--;
@@ -313,10 +406,49 @@ internal sealed class TestRunner
             }
             if (pendingShot != null)
             {
-                shots.Request(pendingShot.Caption);
+                if (pendingShot.Width > 0 && windowBefore == null && !resized)
+                {
+                    var now = Game1.game1.Window.ClientBounds;
+                    if (now.Width != pendingShot.Width || now.Height != pendingShot.Height)
+                    {
+                        windowBefore = new Point(now.Width, now.Height);
+                        ResizeWindow(pendingShot.Width, pendingShot.Height);
+                        resized = true;
+                        waitTicks = 30;
+                        return false;
+                    }
+                }
+                resized = false;
+                shots.Request(pendingShot.Caption, pendingShot.Folder, pendingShot.FileName);
                 waitTicks = pendingShot.PauseTicks;
                 pendingShot = null;
                 return false;
+            }
+            if (pendingCapture is { } capture)
+            {
+                if (capture.Error == null && capture.Taken < capture.Frames)
+                {
+                    // The first frame now; each next one EveryTicks later (the wait counts down after it's taken).
+                    capture.Waited = 0;
+                    var step = capture;
+                    shots.RequestCapture(new CaptureRequest
+                    {
+                        Area = capture.Area,
+                        Layer = capture.Layer,
+                        Taken = (image, from) =>
+                        {
+                            step.Taken++;
+                            ctx?.AddCaptured(step, image);
+                            if (step.Taken == 1)
+                                ctx?.Log($"capture '{step.Name}': {image.Width}x{image.Height}, {from}");
+                        },
+                        Failed = why => step.Error = why,
+                    });
+                    waitTicks = capture.Taken + 1 < capture.Frames ? capture.EveryTicks - 1 : 0;
+                    return false;
+                }
+                ctx.FinishCapture(capture);
+                pendingCapture = null;
             }
             if (waitUntil != null)
             {
@@ -354,6 +486,9 @@ internal sealed class TestRunner
                         pendingShot = shot;
                         waitTicks = shot.SettleTicks;
                         break;
+                    case CaptureStep frames:
+                        pendingCapture = frames;
+                        break;
                 }
             }
             catch (ScenarioSkip e)
@@ -370,6 +505,7 @@ internal sealed class TestRunner
             catch (Exception e)
             {
                 ctx.Check("no exception", false, e.ToString());
+                ctx.Emit($"CRASH {ctx.Scenario}: {e.GetBaseException().GetType().Name}: {e.GetBaseException().Message} at step '{ctx.LastStep}'\n{e}");
                 WriteCrash(e.GetBaseException().Message, e);
                 EndScenario("crash", e.GetBaseException().Message);
                 return NextScenario();
@@ -387,7 +523,7 @@ internal sealed class TestRunner
                 Game1.locations.Add(scratch);
                 if (FindArea(scratch) is not { } origin)
                 {
-                    outcomes.Add(("setup", "crash", "no free area in the scratch location"));
+                    outcomes.Add(new("setup", "crash", "no free area in the scratch location"));
                     return true;
                 }
                 ctx = null;
@@ -400,13 +536,13 @@ internal sealed class TestRunner
             {
                 if (++setupTicks > 600)
                 {
-                    outcomes.Add(("setup", "crash", "couldn't warp to the scratch location"));
+                    outcomes.Add(new("setup", "crash", "couldn't warp to the scratch location"));
                     return true;
                 }
                 return false;
             }
             warped = true;
-            ctx = new TestContext(helper, monitor, services, scratch, pendingOrigin, throwaway, results) { Shots = shots };
+            ctx = new TestContext(helper, monitor, services, scratch, pendingOrigin, throwaway, results) { Shots = shots, Args = args, FilesDir = filesDir, Events = events };
             return false;
         }
 
@@ -449,9 +585,15 @@ internal sealed class TestRunner
 
             var s = scenarios[index];
             ctx!.Scenario = s.Id;
+            ctx.ScenarioMod = s.Mod;
+            ctx.BeginScenario();
+            pendingCapture = null;
+            shots.CancelCapture();
+            scenarioStarted = DateTime.Now;
+            ctx.Emit($"START {s.Id}: {s.Title}");
             if (s.ThrowawayOnly && !throwaway)
             {
-                outcomes.Add((s.Id, "skip", "runs only in a session launched for the self-test"));
+                EndScenario("skip", "runs only in a session launched for the self-test");
                 return NextScenario();
             }
             monitor.Log($"[self-test] {s.Id}: {s.Title}", LogLevel.Debug);
@@ -523,7 +665,10 @@ internal sealed class TestRunner
             status ??= mine.All(r => r.Passed) ? "pass" : "fail";
             if (status == "pass" && mine.Count == 0)
                 status = "fail";
-            outcomes.Add((s.Id, status, detail));
+            double seconds = (DateTime.Now - scenarioStarted).TotalSeconds;
+            ctx?.RestoreAfterScenario();
+            outcomes.Add(new(s.Id, status, detail, seconds, s.Mod));
+            ctx?.Emit($"END {s.Id} {status} {seconds:0.0}s{(detail.Length > 0 ? " - " + detail : "")}");
             steps?.Dispose();
             steps = null;
         }
@@ -531,6 +676,12 @@ internal sealed class TestRunner
         /// <summary>Puts the player, the backpack and the world back as they were, and builds the report.</summary>
         public Report Finish(bool keep = false)
         {
+            ctx?.RestoreAfterScenario();
+            if (windowBefore is { } size)
+            {
+                windowBefore = null;
+                ResizeWindow(size.X, size.Y);
+            }
             if (keep)
             {
                 // Leave the game as the run left it for the player to look at; give the backpack back.
@@ -543,9 +694,9 @@ internal sealed class TestRunner
                 }
                 catch (Exception e)
                 {
-                    outcomes.Add(("cleanup", "crash", e.ToString()));
+                    outcomes.Add(new("cleanup", "crash", e.ToString()));
                 }
-                return new Report(started, DateTime.Now, results, outcomes, scenarios.Count, throwaway);
+                return new Report(started, DateTime.Now, results, outcomes, scenarios.Count, throwaway) { Metrics = ctx?.Metrics ?? new(), Files = ctx?.Files ?? new(), Args = args };
             }
             try
             {
@@ -566,9 +717,9 @@ internal sealed class TestRunner
             }
             catch (Exception e)
             {
-                outcomes.Add(("cleanup", "crash", e.ToString()));
+                outcomes.Add(new("cleanup", "crash", e.ToString()));
             }
-            return new Report(started, DateTime.Now, results, outcomes, scenarios.Count, throwaway);
+            return new Report(started, DateTime.Now, results, outcomes, scenarios.Count, throwaway) { Metrics = ctx?.Metrics ?? new(), Files = ctx?.Files ?? new(), Args = args };
         }
 
         private GameLocation? pendingRemoval;
@@ -586,7 +737,7 @@ internal sealed class TestRunner
     /// <summary>The run's results as text (for people and the SMAPI log) and JSON (for scripts).</summary>
     private sealed class Report
     {
-        public Report(DateTime started, DateTime ended, List<CheckResult> checks, List<(string Id, string Status, string Detail)> outcomes, int scenarios, bool throwaway)
+        public Report(DateTime started, DateTime ended, List<CheckResult> checks, List<Outcome> outcomes, int scenarios, bool throwaway)
         {
             Started = started;
             Ended = ended;
@@ -599,7 +750,10 @@ internal sealed class TestRunner
         public DateTime Started { get; }
         public DateTime Ended { get; }
         public List<CheckResult> Checks { get; }
-        public List<(string Id, string Status, string Detail)> Outcomes { get; }
+        public List<Outcome> Outcomes { get; }
+        public List<MetricResult> Metrics { get; init; } = new();
+        public List<(string Scenario, string Path)> Files { get; init; } = new();
+        public PlayTestArgs Args { get; init; } = PlayTestArgs.None;
         public int Scenarios { get; }
         public bool Throwaway { get; }
         public string? Error { get; init; }
@@ -609,22 +763,25 @@ internal sealed class TestRunner
         public int Passed => Outcomes.Count(o => o.Status == "pass");
         public int Skipped => Outcomes.Count(o => o.Status == "skip");
 
-        public static Report NoSave() => new(DateTime.Now, DateTime.Now, new(), new() { ("setup", "crash", "no save to load") }, 0, true) { Error = "no save to load" };
+        public static Report NoSave() => new(DateTime.Now, DateTime.Now, new(), new() { new Outcome("setup", "crash", "no save to load") }, 0, true) { Error = "no save to load" };
 
-        public string Result => Failed == 0 && Crashed == 0 && Passed > 0 ? "PASS" : "FAIL";
+        /// <summary>PASS, FAIL, or SKIP when every scenario was skipped (PlayTestResult.Of).</summary>
+        public string Result => PlayTestResult.Of(Passed, Failed, Crashed, Skipped);
 
         public string ToText()
         {
             var sb = new StringBuilder();
             string version = typeof(TestRunner).Assembly.GetName().Version?.ToString() ?? "?";
             sb.Append($"Stardew Mod Master play-test, {Started:yyyy-MM-dd HH:mm:ss}, {(Ended - Started).TotalSeconds:0.0}s, mod {version}, Stardew {Game1.version}, {(Throwaway ? "launched session" : "console run")}\n");
-            foreach (var (id, status, detail) in Outcomes)
+            foreach (var o in Outcomes)
             {
-                string tag = status.ToUpperInvariant();
-                var checks = Checks.Where(c => c.Scenario == id).ToList();
-                sb.Append($"[{tag}] {id}: {checks.Count(c => c.Passed)}/{checks.Count} checks{(detail.Length > 0 ? " - " + detail : "")}\n");
+                string tag = o.Status.ToUpperInvariant();
+                var checks = Checks.Where(c => c.Scenario == o.Id).ToList();
+                sb.Append($"[{tag}] {o.Id}: {checks.Count(c => c.Passed)}/{checks.Count} checks, {o.Seconds:0.0}s{(o.Detail.Length > 0 ? " - " + o.Detail : "")}\n");
                 foreach (var c in checks.Where(c => !c.Passed))
                     sb.Append($"    x {c.Name}{(c.Detail.Length > 0 ? ": " + c.Detail.Split('\n')[0] : "")}\n");
+                foreach (var m in Metrics.Where(m => m.Scenario == o.Id))
+                    sb.Append($"    = {m.Name}: {m.Value:0.###}{(m.Unit.Length > 0 ? " " + m.Unit : "")}\n");
             }
             sb.Append($"{Marker} RESULT: {Result} ({Passed} passed, {Failed} failed, {Crashed} crashed, {Skipped} skipped; {Checks.Count(c => c.Passed)}/{Checks.Count} checks)\n");
             return sb.ToString();
@@ -632,7 +789,15 @@ internal sealed class TestRunner
 
         public string ToJson() => System.Text.Json.JsonSerializer.Serialize(new
         {
+            schema = 2,
             result = Result,
+            passed = Passed,
+            failed = Failed,
+            crashed = Crashed,
+            skipped = Skipped,
+            modMaster = typeof(TestRunner).Assembly.GetName().Version?.ToString(),
+            game = Game1.version,
+            args = Args.All,
             started = Started,
             seconds = (Ended - Started).TotalSeconds,
             launched = Throwaway,
@@ -640,10 +805,17 @@ internal sealed class TestRunner
             scenarios = Outcomes.Select(o => new
             {
                 id = o.Id,
+                mod = o.Mod.Length > 0 ? o.Mod : "afterian.StardewModMaster",
                 status = o.Status,
                 detail = o.Detail,
+                seconds = Math.Round(o.Seconds, 2),
                 checks = Checks.Where(c => c.Scenario == o.Id).Select(c => new { name = c.Name, passed = c.Passed, detail = c.Detail }),
+                metrics = Metrics.Where(m => m.Scenario == o.Id).Select(m => new { name = m.Name, value = m.Value, unit = m.Unit }),
+                files = Files.Where(f => f.Scenario == o.Id).Select(f => f.Path),
             }),
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 }
+
+/// <summary>How one scenario ended: pass, fail, crash or skip, with why and how long it took.</summary>
+internal sealed record Outcome(string Id, string Status, string Detail, double Seconds = 0, string Mod = "");

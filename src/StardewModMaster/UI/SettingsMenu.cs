@@ -42,6 +42,7 @@ internal sealed class SettingsMenu : IClickableMenu
     private readonly bool hasGmcm;
     private readonly IReadOnlyList<(string Label, string Tooltip, Action Run)> debugActions;
     private readonly IReadOnlyList<(string Label, string Tooltip, Action Run)> combatActions;
+    private readonly Func<IReadOnlyList<(string Label, string Tooltip, Action Run)>> creativeActions;
     private readonly List<Row> rows = new();
     private int scroll;
     private int visible;
@@ -54,8 +55,10 @@ internal sealed class SettingsMenu : IClickableMenu
 
     public SettingsMenu(ModConfig config, Action changed, List<string> packLines, bool hasGmcm,
         IReadOnlyList<(string Label, string Tooltip, Action Run)>? debugActions = null,
-        IReadOnlyList<(string Label, string Tooltip, Action Run)>? combatActions = null)
+        IReadOnlyList<(string Label, string Tooltip, Action Run)>? combatActions = null,
+        Func<IReadOnlyList<(string Label, string Tooltip, Action Run)>>? creativeActions = null)
     {
+        this.creativeActions = creativeActions ?? (() => Array.Empty<(string, string, Action)>());
         this.config = config;
         this.changed = changed;
         this.packLines = packLines;
@@ -89,6 +92,12 @@ internal sealed class SettingsMenu : IClickableMenu
             if (s.Id == nameof(ModConfig.DebugTools) && config.DebugTools)
             {
                 foreach (var (label, tooltip, run) in debugActions)
+                    rows.Add(new Row { Text = label, Act = run, Tooltip = tooltip });
+            }
+            // The catalogs show under Creative mode while it's on (listed again each time, so a change shows at once).
+            if (s.Id == nameof(ModConfig.CreativeMode) && config.CreativeMode)
+            {
+                foreach (var (label, tooltip, run) in creativeActions())
                     rows.Add(new Row { Text = label, Act = run, Tooltip = tooltip });
             }
             // The Combat lab's buttons follow its last setting.
@@ -462,7 +471,7 @@ internal sealed class SettingsMenu : IClickableMenu
         s.SetToggle(config, value);
         Game1.playSound("drumkit6");
         changed();
-        if (s.Id == nameof(ModConfig.DebugTools))
+        if (s.Id is nameof(ModConfig.DebugTools) or nameof(ModConfig.CreativeMode))
             Rebuild();
     }
 

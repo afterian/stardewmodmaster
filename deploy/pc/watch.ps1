@@ -2,7 +2,9 @@
 # scheduled task "Stardew Mod Master build watcher" (made by setup-pc.bat).
 # Every minute it asks GitHub whether 'main' has a new commit. If so it builds
 # that commit in its own copy of the repo and publishes it for the Decks.
-# It only ever reaches out to GitHub; nothing on GitHub can start anything here.
+# It only ever reaches out to GitHub. The one thing GitHub can ask for is a play-test of the mods already in
+# the pack: an issue labelled "play-test" opened by the repo's owner (pick-up-requests.ps1). No code comes
+# from a request; it only picks scenarios, arguments and a time limit.
 $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "common.ps1")
 $s = Get-Settings
@@ -38,17 +40,12 @@ while ($true) {
       Pop-Location
       & (Join-Path $PSScriptRoot "build-and-publish.ps1") -Source $work -Label $s.Branch *>> $log
       Log $(if ($LASTEXITCODE -eq 0) { "published $($remote.Substring(0,7))" } else { "build failed for $($remote.Substring(0,7)); waiting for the next commit" })
-      # Optional: run the in-game self-test on the new build (deploy\selftest.bat -Watcher on).
-      # Skipped while you're playing, so it never takes over the game.
+      # Optional: queue the in-game self-test of the new build (deploy\selftest.bat -Watcher on).
+      # run-pending-selftests.ps1 runs it while the game is closed, so it never takes over the game.
       $s = Get-Settings
       if ($LASTEXITCODE -eq 0 -and $s.SelfTest -eq $true) {
-        if (Get-Process -Name "StardewModdingAPI", "Stardew Valley" -ErrorAction SilentlyContinue) {
-          Log "self-test skipped for $($remote.Substring(0,7)): the game is open"
-        } else {
-          Log "self-testing $($remote.Substring(0,7))"
-          & (Join-Path $PSScriptRoot "selftest.ps1") -Source $work -ZipDir (Join-Path $env:TEMP "StardewModMaster-zip") -Commit $remote -Publish *>> $log
-          Log "self-test exit code $LASTEXITCODE for $($remote.Substring(0,7))"
-        }
+        Add-PendingSelfTest "StardewModMaster" @{ Sha = $remote; Source = $work; ZipDir = (Join-Path $env:TEMP "StardewModMaster-zip"); StatusRepo = $s.Repo; Only = ""; Pack = $false; Minutes = 6 }
+        Log "self-test queued for $($remote.Substring(0,7))"
       }
       # Remember it either way, so a broken commit isn't rebuilt every minute.
       Set-Content -Path $state -Value $remote
@@ -61,5 +58,9 @@ while ($true) {
   }
   # The other mods of the pack (deploy\mods.json). Separate script, so a problem there never stops Mod Master.
   try { & (Join-Path $PSScriptRoot "build-others.ps1") *>> $log } catch { Log "other mods: $($_.Exception.Message)" }
+  # Play-test requests (issues labelled "play-test") join the queue below.
+  try { & (Join-Path $PSScriptRoot "pick-up-requests.ps1") *>> $log } catch { Log "requests: $($_.Exception.Message)" }
+  # Queued play-tests (Mod Master's, the pack mods' and requests), one per minute, only while the game is closed.
+  try { & (Join-Path $PSScriptRoot "run-pending-selftests.ps1") *>> $log } catch { Log "play-tests: $($_.Exception.Message)" }
   Start-Sleep -Seconds 60
 }

@@ -16,6 +16,9 @@ public sealed class ModConfig
     /// <summary>An elevator in the Skull Cavern, like the Mines one: every 5 levels up to 100, then every 50.</summary>
     public bool SkullCavernElevator { get; set; } = true;
 
+    /// <summary>Fainting (in the mines or anywhere) doesn't cost any items or gold.</summary>
+    public bool KeepItemsOnDeath { get; set; } = true;
+
     /// <summary>Every morning, pet all farm animals that nobody has petted yet (like the Auto-Petter).</summary>
     public bool AutoPetAnimals { get; set; } = false;
 
@@ -30,6 +33,9 @@ public sealed class ModConfig
 
     /// <summary>Krobus sells the Auto-Petter (200,000g) in his shop in the sewers.</summary>
     public bool AutoPetterAtKrobus { get; set; } = true;
+
+    /// <summary>Creative mode: the settings menu shows a free catalog for every mod that adds items, and the base game.</summary>
+    public bool CreativeMode { get; set; } = false;
 
     /// <summary>Show a short message with the mod pack's builds when a save loads.</summary>
     public bool ShowPackOnLoad { get; set; } = true;
@@ -53,6 +59,9 @@ public sealed class ModConfig
 
     /// <summary>Damage every other monster deals to you, in percent. 0 = they can't hurt you.</summary>
     public int MonsterDamagePercent { get; set; } = 100;
+
+    /// <summary>The Stardew Baddies boss the Combat lab's fight and spawn buttons use (its boss file Id).</summary>
+    public string TestBoss { get; set; } = "Mudmaw";
 
     /// <summary>Health numbers over every monster, and a boss's state and attack.</summary>
     public bool ShowMonsterHealth { get; set; } = false;

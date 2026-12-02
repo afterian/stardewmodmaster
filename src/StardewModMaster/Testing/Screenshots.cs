@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewModMaster.Core.Imaging;
 using StardewValley;
 
 namespace StardewModMaster.Testing;
@@ -17,7 +18,7 @@ internal sealed class Screenshots
 {
     private readonly IModHelper helper;
     private readonly IMonitor monitor;
-    private (string File, string Caption)? pending;
+    private (string File, string Caption, string? Folder)? pending;
 
     public Screenshots(IModHelper helper, IMonitor monitor)
     {
@@ -32,15 +33,16 @@ internal sealed class Screenshots
     /// <summary>Shots taken so far, in order: file name and caption.</summary>
     public List<(string File, string Caption)> Taken { get; } = new();
 
-    public bool Busy => pending != null;
+    public bool Busy => pending != null || pendingCapture != null;
 
-    public void Request(string caption)
+    /// <summary>Takes a shot on the next frame: into the slow-run folder, or into <paramref name="folder"/> as <paramref name="file"/>.</summary>
+    public void Request(string caption, string? folder = null, string? file = null)
     {
-        string file = $"{Taken.Count + 1:00}-{Slug(caption)}.png";
-        pending = (file, caption);
+        file ??= $"{Taken.Count + 1:00}-{Slug(caption)}.png";
+        pending = (file, caption, folder);
     }
 
-    private static string Slug(string s)
+    public static string Slug(string s)
     {
         var chars = new List<char>();
         foreach (char ch in s.ToLowerInvariant())
@@ -51,6 +53,25 @@ internal sealed class Screenshots
         return slug.Length > 40 ? slug[..40] : slug;
     }
 
+    /// <summary>A capture for the render API (IPlayTest.Capture): taken at the next Rendered, then handed to <see cref="CaptureRequest.Taken"/>.</summary>
+    private CaptureRequest? pendingCapture;
+
+    /// <summary>Takes a capture on the next frame (render API). <see cref="Busy"/> until it's taken.</summary>
+    public void RequestCapture(CaptureRequest request) => pendingCapture = request;
+
+    /// <summary>Drops a capture that was never taken (the game drew no frame).</summary>
+    public void CancelCapture() => pendingCapture = null;
+
+    public bool CapturePending => pendingCapture != null;
+
+    /// <summary>A flipbook frame (test API v4: RecordEvent), taken at the next Rendered. Kept apart from the scenario's captures so a recording never holds the run.</summary>
+    private Action<PixelImage>? pendingFrame;
+
+    public bool FramePending => pendingFrame != null;
+
+    /// <summary>Takes the next drawn frame (world, HUD, dialogue and menus) for a flipbook.</summary>
+    public void RequestFrame(Action<PixelImage> taken) => pendingFrame = taken;
+
     /// <summary>
     /// The game draws the world into the back buffer (or its screen target) and the HUD and menus into a
     /// separate UI target (uiScreen), and only lays the UI over the world after mods' Rendered event. So at
@@ -58,86 +79,121 @@ internal sealed class Screenshots
     /// </summary>
     private void OnRendered(object? sender, RenderedEventArgs e)
     {
-        if (pending is not { } shot)
+        if (pending == null && pendingCapture == null && pendingFrame == null)
             return;
+        var shot = pending;
+        var capture = pendingCapture;
+        var frame = pendingFrame;
         pending = null;
+        pendingCapture = null;
+        pendingFrame = null;
+        Layers layers;
         try
         {
-            var device = Game1.graphics.GraphicsDevice;
-            int outW = device.PresentationParameters.BackBufferWidth, outH = device.PresentationParameters.BackBufferHeight;
-            Color[] result;
-            string worldFrom;
-            var screen = Game1.game1.screen;
-            if (screen != null && !screen.IsDisposed && Game1.game1.ShouldDrawOnBuffer())
-            {
-                result = Scale(Grab(screen), screen.Width, screen.Height, outW, outH);
-                worldFrom = $"screen target {screen.Width}x{screen.Height}";
-            }
-            else
-            {
-                result = new Color[outW * outH];
-                device.GetBackBufferData(result);
-                worldFrom = "back buffer";
-            }
-
-            var ui = Game1.game1.uiScreen;
-            string uiFrom = "no UI target";
-            if (ui != null && !ui.IsDisposed)
-            {
-                var raw = Grab(ui);
-                int opaque = 0;
-                foreach (var px in raw)
-                    if (px.A > 0)
-                        opaque++;
-                uiFrom = $"UI target {ui.Width}x{ui.Height}, {opaque * 100L / Math.Max(1, raw.Length)}% drawn";
-                var layer = Scale(raw, ui.Width, ui.Height, outW, outH);
-                for (int i = 0; i < result.Length; i++)
-                {
-                    // Premultiplied alpha, as the game draws it: ui + world * (1 - ui.a).
-                    var u = layer[i];
-                    if (u.A == 0)
-                        continue;
-                    int keep = 255 - u.A;
-                    var w = result[i];
-                    result[i] = new Color(Math.Min(255, u.R + w.R * keep / 255), Math.Min(255, u.G + w.G * keep / 255), Math.Min(255, u.B + w.B * keep / 255), 255);
-                }
-            }
-            for (int i = 0; i < result.Length; i++)
-                result[i].A = 255;
-            using var tex = new Texture2D(device, outW, outH);
-            tex.SetData(result);
-            Directory.CreateDirectory(Folder);
-            using var stream = File.Create(Path.Combine(Folder, shot.File));
-            tex.SaveAsPng(stream, outW, outH);
-            Taken.Add(shot);
-            monitor.Log($"[self-test] screenshot {shot.File} ({outW}x{outH}; world from {worldFrom}; {uiFrom}; menu {Game1.activeClickableMenu?.GetType().Name ?? "none"}): {shot.Caption}", LogLevel.Debug);
+            layers = Grab();
         }
         catch (Exception ex)
         {
-            monitor.Log($"[self-test] screenshot failed: {ex}", LogLevel.Warn);
+            monitor.Log($"[self-test] reading the screen failed: {ex}", LogLevel.Warn);
+            capture?.Failed?.Invoke(ex.GetBaseException().Message);
+            return;
+        }
+
+        if (frame != null)
+        {
+            try
+            {
+                frame(layers.All());
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"[self-test] flipbook frame failed: {ex.Message}", LogLevel.Trace);
+            }
+        }
+
+        if (shot is { } s)
+        {
+            try
+            {
+                var image = layers.All();
+                string folder = s.Folder ?? Folder;
+                Png.Save(image, Path.Combine(folder, s.File));
+                if (s.Folder == null)
+                    Taken.Add((s.File, s.Caption));
+                monitor.Log($"[self-test] screenshot {s.File} ({image.Width}x{image.Height}; world from {layers.WorldFrom}; {layers.UiFrom}; menu {Game1.activeClickableMenu?.GetType().Name ?? "none"}): {s.Caption}", LogLevel.Debug);
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"[self-test] screenshot failed: {ex}", LogLevel.Warn);
+            }
+        }
+
+        if (capture != null)
+        {
+            try
+            {
+                var image = capture.Layer switch
+                {
+                    "world" => layers.World.Opaque(),
+                    "ui" => layers.Ui ?? new PixelImage(layers.World.Width, layers.World.Height),
+                    _ => layers.All(),
+                };
+                if (!capture.Area.IsEmpty)
+                    image = image.Crop(capture.Area);
+                capture.Taken(image, $"world from {layers.WorldFrom}; {layers.UiFrom}");
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"[self-test] capture failed: {ex}", LogLevel.Warn);
+                capture.Failed?.Invoke(ex.GetBaseException().Message);
+            }
         }
     }
 
-    private static Color[] Grab(RenderTarget2D target)
+    /// <summary>The finished frame's two layers at the window's size: the world, and the HUD and menus (null if the game has no UI target).</summary>
+    private sealed record Layers(PixelImage World, PixelImage? Ui, string WorldFrom, string UiFrom)
+    {
+        /// <summary>The UI laid over the world (premultiplied alpha, as the game does), opaque.</summary>
+        public PixelImage All() => (Ui == null ? World : Ui.Over(World)).Opaque();
+    }
+
+    private static Layers Grab()
+    {
+        var device = Game1.graphics.GraphicsDevice;
+        int outW = device.PresentationParameters.BackBufferWidth, outH = device.PresentationParameters.BackBufferHeight;
+        PixelImage world;
+        string worldFrom;
+        var screen = Game1.game1.screen;
+        if (screen != null && !screen.IsDisposed && Game1.game1.ShouldDrawOnBuffer())
+        {
+            world = Read(screen).Resize(outW, outH);
+            worldFrom = $"screen target {screen.Width}x{screen.Height}";
+        }
+        else
+        {
+            var data = new Color[outW * outH];
+            device.GetBackBufferData(data);
+            world = Pixels.From(data, outW, outH);
+            worldFrom = "back buffer";
+        }
+
+        PixelImage? ui = null;
+        string uiFrom = "no UI target";
+        var target = Game1.game1.uiScreen;
+        if (target != null && !target.IsDisposed)
+        {
+            var raw = Read(target);
+            uiFrom = $"UI target {target.Width}x{target.Height}, {raw.Coverage():0}% drawn";
+            ui = raw.Resize(outW, outH);
+        }
+        return new Layers(world, ui, worldFrom, uiFrom);
+    }
+
+    private static PixelImage Read(RenderTarget2D target)
     {
         var data = new Color[target.Width * target.Height];
         target.GetData(data);
-        return data;
-    }
-
-    /// <summary>Nearest-neighbour stretch to the window size (the game scales both layers to fill it).</summary>
-    private static Color[] Scale(Color[] src, int w, int h, int outW, int outH)
-    {
-        if (w == outW && h == outH)
-            return src;
-        var dst = new Color[outW * outH];
-        for (int y = 0; y < outH; y++)
-        {
-            int sy = Math.Min(h - 1, y * h / outH);
-            for (int x = 0; x < outW; x++)
-                dst[y * outW + x] = src[sy * w + Math.Min(w - 1, x * w / outW)];
-        }
-        return dst;
+        return Pixels.From(data, target.Width, target.Height);
     }
 
     /// <summary>Writes the captions next to the pictures (index.json), in order.</summary>

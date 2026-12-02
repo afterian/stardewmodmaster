@@ -34,8 +34,8 @@ internal sealed class CombatLab
     public const string KeyApplied = "afterian.StardewModMaster/HealthPercent";
 
     // Button labels (the play-tester finds buttons by label).
-    public const string ButtonFloor10 = "Fight the floor 10 boss";
-    public const string ButtonSpawnBoss = "Spawn a boss next to me";
+    public const string ButtonFloor10 = "Fight the chosen boss";
+    public const string ButtonSpawnBoss = "Spawn the chosen boss next to me";
     public const string ButtonHalfHealth = "Boss to half health";
     public const string ButtonHeal = "Heal me";
     public const string ButtonSlimes = "Spawn 3 slimes";
@@ -62,6 +62,9 @@ internal sealed class CombatLab
 
     /// <summary>Where fight reports are appended (the play-tester points it elsewhere).</summary>
     public string CsvPath { get; set; }
+
+    /// <summary>The fight going on with this boss (null before its first hit either way).</summary>
+    public FightRecord? Current(Monster boss) => fights.TryGetValue(boss, out var f) ? f.Record : null;
 
     /// <summary>The last finished fight.</summary>
     public FightRecord? Last { get; private set; }
@@ -90,6 +93,7 @@ internal sealed class CombatLab
         helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
         helper.Events.Display.RenderedWorld += OnRenderedWorld;
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => fights.Clear();
+        LoadBossList(); // before the menus are built (GMCM reads the list's length once)
         RegisterCommands();
     }
 
@@ -350,7 +354,11 @@ internal sealed class CombatLab
         return info?.GetType().GetProperty("DirectoryPath")?.GetValue(info) as string;
     }
 
-    private string? BaddiesDifficulty()
+    /// <summary>Stardew Baddies' difficulty from its config.json, or null.</summary>
+    public string? BaddiesDifficulty() => BaddiesSetting("Difficulty");
+
+    /// <summary>A value from Stardew Baddies' config.json (null when it can't be read).</summary>
+    public string? BaddiesSetting(string name)
     {
         try
         {
@@ -362,7 +370,7 @@ internal sealed class CombatLab
             if (!File.Exists(path))
                 return null;
             using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path), new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return doc.RootElement.TryGetProperty("Difficulty", out var d) ? d.ToString() : null;
+            return doc.RootElement.TryGetProperty(name, out var d) ? d.ToString() : null;
         }
         catch
         {
@@ -370,7 +378,46 @@ internal sealed class CombatLab
         }
     }
 
-    private BossFileValues? BossFile(string bossId)
+    /// <summary>Fills the boss picker from Stardew Baddies' boss files (just Mudmaw without Baddies).</summary>
+    public void LoadBossList()
+    {
+        var files = new List<BossFileValues>();
+        try
+        {
+            string? dir = BaddiesFolder();
+            string folder = dir == null ? "" : Path.Combine(dir, "assets", "bosses");
+            if (Directory.Exists(folder))
+                foreach (string file in Directory.GetFiles(folder, "*.json"))
+                    if (BossFileReader.Read("assets/bosses/" + Path.GetFileName(file), File.ReadAllText(file)) is { } f)
+                        files.Add(f);
+        }
+        catch (Exception ex)
+        {
+            monitor.Log($"Couldn't read the boss files: {ex.Message}", LogLevel.Trace);
+        }
+        TestBosses.Set(files);
+        monitor.Log($"Combat lab boss picker: {string.Join(", ", TestBosses.Labels)}.", LogLevel.Trace);
+    }
+
+    /// <summary>The boss the picker points at.</summary>
+    public TestBoss ChosenBoss => TestBosses.Find(config.TestBoss);
+
+    /// <summary>Takes you to the chosen boss with it reset: its mine floor, or its world spot (brought out today).</summary>
+    public void FightChosen()
+    {
+        var boss = ChosenBoss;
+        Heal();
+        if (boss.MineLevel > 0)
+        {
+            if (!RunBaddies("baddies_floor", boss.MineLevel.ToString()))
+                return;
+        }
+        else if (!RunBaddies("baddies_world", boss.Id))
+            return;
+        Say($"Going to {boss.Label}.");
+    }
+
+    public BossFileValues? BossFile(string bossId)
     {
         try
         {
@@ -556,18 +603,17 @@ internal sealed class CombatLab
     /// <summary>The settings menu's Combat lab buttons (shown while Debug tools is on).</summary>
     public List<(string Label, string Tooltip, Action Run)> Actions() => new()
     {
-        (ButtonFloor10, "Heals you and takes you to mine floor 10 with its boss (Mudmaw) reset. Needs Stardew Baddies.", () =>
+        (ButtonFloor10, "Heals you and takes you to the boss picked in 'Boss to test', reset: a mine boss on its floor, a world boss at its spot (brought out today). Needs Stardew Baddies.", () =>
         {
             if (!Ready()) return;
             Game1.exitActiveMenu();
-            Heal();
-            RunBaddies("baddies_floor10");
+            FightChosen();
         }),
-        (ButtonSpawnBoss, "Puts Mudmaw a few tiles in front of you, wherever you are. It wakes when you walk up to it. Needs Stardew Baddies.", () =>
+        (ButtonSpawnBoss, "Puts the boss picked in 'Boss to test' a few tiles in front of you, wherever you are. It wakes when you walk up to it. Needs Stardew Baddies.", () =>
         {
             if (!Ready()) return;
             Game1.exitActiveMenu();
-            RunBaddies("baddies_spawn", "Mudmaw");
+            RunBaddies("baddies_spawn", ChosenBoss.Id);
         }),
         (ButtonHalfHealth, "Puts the nearest boss at half health, so you can test its second phase straight away.", () =>
         {

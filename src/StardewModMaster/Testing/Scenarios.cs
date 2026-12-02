@@ -30,11 +30,15 @@ internal static class Scenarios
         new("morning", "Morning pass pets animals, repairs fences and waters crops; off leaves them", Morning),
         new("morning-farm", "Morning pass on the whole farm: every animal petted, every pet bowl full, every fence whole", MorningFarm, ThrowawayOnly: true),
         new("krobus-shop", "Krobus sells the Auto-Petter for 200,000g and buying one works; off takes it out", KrobusShopScenario),
+        new("creative", "Creative mode shows a free catalog per mod and the base game; taking an item costs nothing", CreativeScenario),
+        new("keep-items", "Fainting in the mines keeps every item and all the gold", KeepItemsScenario, ThrowawayOnly: true),
         new("skull-elevator", "Going into the Skull Cavern opens the elevator with stops to 1000+; a stop rides down; off opens nothing", SkullElevatorScenario, ThrowawayOnly: true),
         new("combat-lab", "Combat lab: health and damage dials scale monsters and hits, 0% blocks; a boss fight writes a report", CombatLabScenario),
         new("report", "The debug report has the pack, online status and log errors", Report),
         new(BossTrials.ScenarioId, "Boss trials: every Stardew Baddies boss through every act, attack (hit and dodged), part, trick and the kill", BossTrials.Run, ThrowawayOnly: true, OnlyWhenNamed: true),
-    };
+        new(TestApiScenario.Id, "Test API v2: dials set and put back, a screenshot on a normal run, fight bot styles; launched: a new day without saving", TestApiScenario.Run),
+        new(RenderApiScenario.Id, "Render API (test API v3): offscreen renders put the game's draw state back, world and menu renders, screen captures and frames, compare and baseline", RenderApiScenario.Run),
+    }.Concat(BaddiesScenarios.All).Concat(StoryApiScenarios.All).ToList();
 
     /// <summary>Restores config values a scenario changed, so a console run leaves the player's settings as they were.</summary>
     private sealed class ConfigScope : IDisposable
@@ -61,6 +65,11 @@ internal static class Scenarios
             c.Check($"scenario '{id}' exists", here.Contains(id));
         foreach (string id in here)
             c.Check($"scenario '{id}' is on the coverage list", PlayTestCoverage.ScenarioIds.Contains(id));
+
+        // Other mods' coverage (the test API's AddCoverage): every scenario they name must exist.
+        foreach (var (mod, feature, _, ids) in c.S.Registry.Coverage)
+            foreach (string id in ids)
+                c.Check($"{mod} feature '{feature}': scenario '{id}' exists", c.S.Registry.Find(id) != null);
         yield break;
     }
 
@@ -476,6 +485,24 @@ internal static class Scenarios
             cfg.BossHealthPercent = cfg.BossDamagePercent = cfg.MonsterHealthPercent = cfg.MonsterDamagePercent = 100;
             cfg.ShowMonsterHealth = cfg.FightReports = true;
 
+            c.Step("boss picker: every Baddies boss file, mine by floor then world");
+            var picker = SettingsCatalog.Get(nameof(ModConfig.TestBoss));
+            var bosses = TestBosses.All;
+            c.Log("boss picker: " + string.Join(", ", TestBosses.Labels));
+            c.Check("Mudmaw is on the list", bosses.Any(b => b.Id == "Mudmaw"));
+            if (CombatLab.BaddiesLoaded(c.Helper))
+            {
+                c.Check("it lists more than one boss with Baddies installed", bosses.Count > 1, $"{bosses.Count} boss(es)");
+                var floors = bosses.Where(b => b.MineLevel > 0).Select(b => b.MineLevel).ToList();
+                c.Check("mine bosses come first, by floor", floors.SequenceEqual(floors.OrderBy(f => f)) && bosses.TakeWhile(b => b.MineLevel > 0).Count() == floors.Count);
+            }
+            string pickedBefore = cfg.TestBoss;
+            cfg.TestBoss = bosses[0].Id;
+            picker.SetNumber(cfg, picker.Stepped(picker.GetNumber(cfg), 1));
+            c.CheckEqual("the right arrow picks the next boss", bosses[Math.Min(1, bosses.Count - 1)].Id, cfg.TestBoss);
+            c.CheckEqual("the buttons use the pick", cfg.TestBoss, c.S.Combat.ChosenBoss.Id);
+            cfg.TestBoss = pickedBefore;
+
             c.Step("monster health dial: a rock crab at 50%, 200%, then Debug tools off");
             var crab = Add(new StardewValley.Monsters.RockCrab(Vector2.Zero), 8, 0);
             int baseMax = crab.MaxHealth;
@@ -586,6 +613,118 @@ internal static class Scenarios
             c.Player.temporarilyInvincible = false;
             lab.CsvPath = csv;
             c.Reset();
+        }
+    }
+
+    private static IEnumerable<object?> KeepItemsScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        var scope = new ConfigScope(cfg);
+        int money = c.Player.Money;
+        var kept = new[] { ("(O)72", 5), ("(O)334", 30), ("(O)388", 99), ("(O)390", 99), ("(O)382", 40), ("(W)4", 1) };
+        try
+        {
+            cfg.KeepItemsOnDeath = true;
+            c.Step("carry diamonds, bars, wood, stone, coal and a sword with 10,000g into the mines");
+            foreach (var (id, n) in kept)
+                c.Give(id, n);
+            c.Player.Money = 10_000;
+            Game1.enterMine(10);
+            yield return Wait.Until(() => Game1.currentLocation is StardewValley.Locations.MineShaft && !Game1.isWarping && !Game1.globalFade && StardewModdingAPI.Context.IsPlayerFree, "arrive on mine level 10");
+            yield return Wait.Ticks(5);
+
+            c.Step("faint");
+            c.Player.takeDamage(c.Player.maxHealth * 10, true, null);
+            yield return Wait.Until(() => Game1.killScreen || c.Player.health <= 0, "the player faints", 300);
+            c.Check("the player fainted", Game1.killScreen || c.Player.health <= 0);
+            yield return Wait.Until(() =>
+            {
+                // Click through the "you were found" messages like a player would.
+                if (Game1.ticks % 20 == 0 && Game1.activeClickableMenu is StardewValley.Menus.DialogueBox box)
+                    box.receiveLeftClick(0, 0);
+                return !Game1.killScreen && !Game1.eventUp && Game1.CurrentEvent == null && StardewModdingAPI.Context.IsPlayerFree;
+            }, "wake up after fainting", 60 * 90);
+            yield return Wait.Ticks(10);
+            c.Log($"woke up in {Game1.currentLocation?.Name}; gave back {c.S.KeepItems.LastRestored.Items} items and {c.S.KeepItems.LastRestored.Gold}g");
+
+            foreach (var (id, n) in kept)
+                c.CheckEqual($"still carrying {n} x {ItemRegistry.GetData(id)?.DisplayName ?? id}", n, c.Carried(id));
+            c.CheckEqual("still has the 10,000g", 10_000, c.Player.Money);
+            c.CheckEqual("nothing is left for Marlon to sell back", 0, c.Player.itemsLostLastDeath.Count);
+            yield return c.Show("woke up after fainting, everything kept");
+        }
+        finally
+        {
+            c.Player.Money = money;
+            c.Player.health = c.Player.maxHealth;
+            c.Player.stamina = c.Player.MaxStamina;
+            scope.Dispose();
+            c.ClearBackpack();
+        }
+        c.Step("back to the scratch room");
+        Game1.warpFarmer(TestContext.LocationName, (int)c.ScratchOrigin.X, (int)c.ScratchOrigin.Y + 2, false);
+        yield return Wait.Until(() => Game1.currentLocation == c.Scratch && !Game1.isWarping && !Game1.globalFade, "back in the scratch room");
+    }
+
+    private static IEnumerable<object?> CreativeScenario(TestContext c)
+    {
+        var cfg = c.S.Config;
+        var scope = new ConfigScope(cfg);
+        int money = c.Player.Money;
+        string configPath = Path.Combine(c.Helper.DirectoryPath, "config.json");
+        byte[]? savedFile = File.Exists(configPath) ? File.ReadAllBytes(configPath) : null;
+        try
+        {
+            c.Step("Creative mode off: no catalogs in the settings menu");
+            cfg.CreativeMode = false;
+            var menu = c.S.OpenMenu();
+            c.Require("settings menu opens", menu != null);
+            yield return Wait.Ticks(2);
+            c.Check("no catalogs while it's off", !menu!.RowTexts.Any(t => t.StartsWith("Catalog:")));
+
+            c.Step("turn Creative mode on in the menu");
+            c.Click(menu, menu.RowOf(nameof(ModConfig.CreativeMode)));
+            c.Check("Creative mode is on", cfg.CreativeMode);
+            var catalogs = c.S.Catalogs.Catalogs();
+            foreach (var cat in catalogs)
+                c.Log($"catalog {cat.Name}: {cat.Items.Count} items");
+            var baseGame = catalogs.FirstOrDefault(x => x.Name == CreativeCatalogs.BaseGame);
+            c.Require("there's a base game catalog", baseGame.Items != null && baseGame.Items.Count > 500, $"{baseGame.Items?.Count ?? 0} items");
+            foreach (var cat in catalogs)
+                c.Check($"the menu shows the {cat.Name} catalog", menu.RowTexts.Any(t => t.StartsWith($"Catalog: {cat.Name} (")));
+            foreach (var m in c.Helper.ModRegistry.GetAll().Where(m => m.Manifest.UniqueID.StartsWith("afterian.") && m.Manifest.UniqueID != "afterian.StardewModMaster"))
+                c.Log($"{m.Manifest.Name}: {(catalogs.Any(x => x.ModId == m.Manifest.UniqueID) ? "has a catalog" : "adds no items")}");
+            yield return c.Show("Creative mode catalogs");
+
+            c.Step("open the base game catalog");
+            string label = menu.RowTexts.First(t => t.StartsWith($"Catalog: {CreativeCatalogs.BaseGame} ("));
+            c.Click(menu, menu.ButtonOf(label));
+            yield return Wait.Until(() => Game1.activeClickableMenu is StardewValley.Menus.ShopMenu, "the catalog opens", 120);
+            var shop = (StardewValley.Menus.ShopMenu)Game1.activeClickableMenu;
+            c.Check("it lists the base game's items", shop.forSale.Count > 500, $"{shop.forSale.Count} for sale");
+            c.Check("everything is free", shop.itemPriceAndStock.Values.All(v => v.Price == 0));
+            yield return c.Show("base game catalog");
+
+            c.Step("take a diamond with no money");
+            c.Player.Money = 0;
+            var diamond = shop.forSale.FirstOrDefault(s => s.QualifiedItemId == "(O)72");
+            c.Require("the catalog has diamonds", diamond != null);
+            c.Helper.Reflection.GetMethod(shop, "tryToPurchaseItem").Invoke<bool>(diamond!, null!, 1, 0, 0);
+            bool got = shop.heldItem?.QualifiedItemId == "(O)72" || c.Carried("(O)72") > 0;
+            c.Check("the player gets the diamond", got, $"held: {shop.heldItem?.QualifiedItemId ?? "nothing"}");
+            c.CheckEqual("it cost nothing", 0, c.Player.Money);
+            shop.heldItem = null;
+            c.CloseMenu();
+        }
+        finally
+        {
+            if (Game1.activeClickableMenu != null)
+                c.CloseMenu();
+            c.Player.Money = money;
+            scope.Dispose();
+            if (savedFile != null)
+                File.WriteAllBytes(configPath, savedFile);
+            c.ClearBackpack();
         }
     }
 

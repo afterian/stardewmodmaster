@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks the test API through SMAPI's own proxy factory (Pintail), the way another mod reaches it, without the game:
+    every interface maps, calls go through, pictures pass back and forth, callbacks arrive.
+
+      dotnet build src/StardewModMaster/StardewModMaster.csproj -p:GamePath=GAME -p:EnableModDeploy=false -p:EnableModZip=false
+      dotnet run (in tools/ProxyCheck) with -p:GamePath=GAME
+
+    GAME holds Stardew Valley.dll, StardewModdingAPI.dll, MonoGame.Framework.dll and smapi-internal/ (on the PC:
+    E:\Projects\stardewenergistics\.refs\game). It compiles a copy of Api/IModMasterTestApi.cs, as a mod does.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+    <ModMasterOutput>$(MSBuildThisFileDirectory)../../src/StardewModMaster/bin/Debug/net6.0/</ModMasterOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/StardewModMaster/Api/IModMasterTestApi.cs" Link="ModCopy/IModMasterTestApi.cs" />
+    <Reference Include="$(GamePath)/StardewModdingAPI.dll" />
+    <Reference Include="$(GamePath)/Stardew Valley.dll" />
+    <Reference Include="$(GamePath)/StardewValley.GameData.dll" />
+    <Reference Include="$(GamePath)/MonoGame.Framework.dll" />
+    <Reference Include="$(GamePath)/xTile.dll" />
+    <Reference Include="$(GamePath)/smapi-internal/Pintail.dll" />
+    <Reference Include="$(GamePath)/smapi-internal/SMAPI.Toolkit.CoreInterfaces.dll" />
+    <Reference Include="$(ModMasterOutput)StardewModMaster.dll" Aliases="ModMaster" />
+    <Reference Include="$(ModMasterOutput)StardewModMaster.Core.dll" />
+    <None Include="$(GamePath)/smapi-internal/*.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>
