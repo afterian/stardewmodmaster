@@ -1,0 +1,117 @@
+// The Obsidian Warden, the floor 110 boss. Teaches: watch the marked tiles (pillars), step out of its sight line (gaze beam),
+// and from 50% stay inside (the edge of the floor closes in, then opens again).
+{
+  "Id": "Warden",
+  "Name": "The Obsidian Warden",
+  "MineLevel": 110,
+  "Health": 7000,
+  "ContactDamage": 16,
+  "MoveSpeed": 1.5,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 20,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "60,40,80",
+  "HitWidth": 2.5,
+  "HitHeight": 1.8,
+  "Attacks": [
+    {
+      "Id": "pillar-call",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 250,
+      "RecoveryMs": 1100,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 7,
+        "Spread": 4
+      },
+      "Damage": 30,
+      "Weight": 2
+    },
+    {
+      "Id": "gaze",
+      "WindupMs": 700,
+      "HoldMs": 1000,
+      "StrikeMs": 500,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 9,
+        "Width": 1,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 32,
+      "MinRange": 2,
+      "Weight": 2
+    },
+    {
+      "Id": "arena-shrink",
+      "WindupMs": 700,
+      "HoldMs": 1300,
+      "StrikeMs": 400,
+      "RecoveryMs": 1500,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 9,
+        "InnerRadius": 5,
+        "OnSelf": true
+      },
+      "Damage": 30,
+      "FromPhase": 1,
+      "Weight": 2
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 0,
+      "PaceScale": 0.8,
+      "Message": "{0} flares its eye. The floor darkens at the edges.",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_WardensEye",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)575",
+      "Min": 1,
+      "Max": 2,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)337",
+      "Min": 1,
+      "Max": 2,
+      "Chance": 0.5
+    }
+  ]
+}

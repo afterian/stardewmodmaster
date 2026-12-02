@@ -1,0 +1,66 @@
+{
+  // Mudmaw, the floor 10 tutorial boss. Values are for Normal; Relaxed (default) and Souls scale them.
+  // Times in milliseconds, distances in tiles. Every attack must pass the fairness test (see FairnessRule).
+  "Id": "Mudmaw",
+  "Name": "Mudmaw, the Bog Slime",
+  "MineLevel": 10,
+  "Health": 1125,
+  "ContactDamage": 6,
+  "MoveSpeed": 1.5,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 12,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "120,140,60",
+  "Attacks": [
+    {
+      "Id": "belly-flop",
+      "WindupMs": 500,
+      "TrackMs": 800,
+      "HoldMs": 1000,
+      "StrikeMs": 200,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Tracks": true },
+      "Damage": 20,
+      "MaxRange": 6,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      "Id": "mud-spit",
+      "WindupMs": 400,
+      "HoldMs": 700,
+      "StrikeMs": 300,
+      "RecoveryMs": 900,
+      "Zone": { "Shape": "Circle", "Radius": 0, "Count": 3, "Spread": 2 },
+      "Damage": 10,
+      "MinRange": 3,
+      "Weight": 1,
+      "RecoveryDamageTaken": 1.25
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 3,
+      "PaceScale": 0.85,
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": { "Shape": "Circle", "Radius": 2, "OnSelf": true },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    { "ItemId": "(O)afterian.StardewBaddies_MudmawCore", "Min": 1, "Max": 1, "Chance": 1 },
+    { "ItemId": "(O)afterian.StardewBaddies_EliteEssence", "Min": 1, "Max": 2, "Chance": 1 },
+    { "ItemId": "(O)766", "Min": 5, "Max": 10, "Chance": 1 }
+  ]
+}

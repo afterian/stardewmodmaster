@@ -22,7 +22,7 @@ namespace StardewModMaster.Api;
 /// <summary>Mod Master's play-test tool, as one mod sees it (each mod gets its own copy, which knows who called).</summary>
 public interface IModMasterTestApi
 {
-    /// <summary>4 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot; 3 added rendering: Render, RenderWorld, RenderMenu, Capture, CaptureFrames, Captured, CapturedFrames, ScreenArea, UiArea, LoadImage, MatchesBaseline, and IRenderImage / IRenderDiff; 4 added story and cutscene testing: KeepProgress, ProgressChanges, MarkProgress, ExpectProgress, PlayEvent, Talk, StoryLog, PlaceNpc, SetFriendship, SetDate, SetClock, SetWeather, RecordEvent, ExportLocation). Check it before using a member added later.</summary>
+    /// <summary>5 for this version (1: the first; 2 added Bot, SetDials, FightJson, LastFightJson, NewDay, Screenshot; 3 added rendering: Render, RenderWorld, RenderMenu, Capture, CaptureFrames, Captured, CapturedFrames, ScreenArea, UiArea, LoadImage, MatchesBaseline, and IRenderImage / IRenderDiff; 4 added story and cutscene testing: KeepProgress, ProgressChanges, MarkProgress, ExpectProgress, PlayEvent, Talk, StoryLog, PlaceNpc, SetFriendship, SetDate, SetClock, SetWeather, RecordEvent, ExportLocation; 5 added Combat lab entries: AddTool, AddTestBoss). Check it before using a member added later.</summary>
     int ApiVersion { get; }
 
     /// <summary>The short name your scenarios are filed under: afterian.StardewMeow -> "meow", so "pet-cat" runs as "meow:pet-cat".</summary>
@@ -68,6 +68,24 @@ public interface IModMasterTestApi
 
     /// <summary>Every scenario id a run could pick, Mod Master's and every mod's ("meow:pet-cat", "pack", ...).</summary>
     string[] ListScenarios();
+
+    // ---- Added in API version 5: your own entries in the Combat lab (Debug tools on) ----
+
+    /// <summary>
+    /// Adds a button to the Combat lab in Mod Master's settings (shown while Debug tools is on), under Mod Master's own.
+    /// <paramref name="run"/> runs when it's pressed, with the settings menu already closed. A second call with the same
+    /// label replaces the button.
+    /// </summary>
+    void AddTool(string label, string tooltip, Action run);
+
+    /// <summary>
+    /// Adds your boss fight to the Combat lab's "Boss to test" picker, after Stardew Baddies' bosses, as
+    /// "<paramref name="name"/> (your mod's name)". With it picked, "Fight the chosen boss" heals the player and calls
+    /// <paramref name="fight"/> (take them to your arena and start it); "Spawn the chosen boss next to me" calls
+    /// <paramref name="spawnHere"/>, or says the fight has its own arena when that's null. <paramref name="id"/> is yours:
+    /// lower case, digits and dashes ("hollow-wolf"); it's filed as "prefix:id". A second call with the same id replaces it.
+    /// </summary>
+    void AddTestBoss(string id, string name, Action fight, Action? spawnHere = null);
 }
 
 /// <summary>What a scenario works with: checks, waits, and helpers that act through the game's own code paths.</summary>

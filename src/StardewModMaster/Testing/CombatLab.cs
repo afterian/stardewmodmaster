@@ -148,10 +148,21 @@ internal sealed class CombatLab
 
     // ---------------------------------------------------------------- damage dials (Harmony)
 
+    /// <summary>
+    /// Sees every hit the local player takes from a monster: (who, damage it asked for, health actually lost). The boss
+    /// trials use it to tell an attack's strike from contact damage. Works with Debug tools off too.
+    /// </summary>
+    public static Action<Monster, int, int>? Observer { get; set; }
+
     /// <summary>Scales a hit by the dial. 0% can't be done by scaling (the game makes every hit at least 1), so it skips the hit.</summary>
-    private static bool BeforeTakeDamage(Farmer __instance, ref int damage, Monster damager, out (int Health, int Raw) __state)
+    /// <summary>Test runs: a hit that would knock the local player out finds them at full health instead (no fainting).</summary>
+    public static bool KeepAlive { get; set; }
+
+    private static bool BeforeTakeDamage(Farmer __instance, ref int damage, Monster damager, out (int Health, int Raw, bool Record) __state)
     {
-        __state = (-1, damage);
+        if (KeepAlive && __instance.IsLocalPlayer && __instance.health <= damage + 10)
+            __instance.health = __instance.maxHealth;
+        __state = (__instance.health, damage, false);
         var lab = instance;
         if (lab == null || !lab.Active || damager == null || !__instance.IsLocalPlayer)
             return true;
@@ -170,7 +181,7 @@ internal sealed class CombatLab
                 }
                 return false;
             }
-            __state = (__instance.health, damage);
+            __state = (__instance.health, damage, true);
             damage = CombatDials.ScaledDamage(damage, percent);
         }
         catch (Exception ex)
@@ -180,14 +191,27 @@ internal sealed class CombatLab
         return true;
     }
 
-    private static void AfterTakeDamage(Farmer __instance, Monster damager, (int Health, int Raw) __state)
+    private static void AfterTakeDamage(Farmer __instance, Monster damager, (int Health, int Raw, bool Record) __state)
     {
+        int taken = Math.Max(0, __state.Health - __instance.health);
+        if (KeepAlive && __instance.IsLocalPlayer && __instance.health <= 0)
+            __instance.health = 1;
+        if (damager != null && __instance.IsLocalPlayer)
+        {
+            try
+            {
+                Observer?.Invoke(damager, __state.Raw, taken);
+            }
+            catch (Exception ex)
+            {
+                instance?.monitor.LogOnce($"Combat lab hit observer failed: {ex}", LogLevel.Error);
+            }
+        }
         var lab = instance;
-        if (lab == null || __state.Health < 0)
+        if (lab == null || !__state.Record)
             return;
-        int taken = __state.Health - __instance.health;
         if (taken > 0)
-            lab.RecordHit(__instance, damager, __state.Raw, taken, blocked: false);
+            lab.RecordHit(__instance, damager!, __state.Raw, taken, blocked: false);
     }
 
     // ---------------------------------------------------------------- fight reports
@@ -338,6 +362,9 @@ internal sealed class CombatLab
     {
         try
         {
+            // The difficulty in play (a session can change it; config.json only has the saved one).
+            if (helper.ModRegistry.IsLoaded(BaddiesId) && helper.ModRegistry.GetApi<IStardewBaddiesApi>(BaddiesId)?.GetDifficulty() is { Length: > 0 } live)
+                return live;
             string? dir = BaddiesFolder();
             string path = dir == null ? "" : Path.Combine(dir, "config.json");
             if (!File.Exists(path))
@@ -349,6 +376,24 @@ internal sealed class CombatLab
         {
             return null;
         }
+    }
+
+    public const string AlchemyId = "afterian.StardewAlchemy";
+
+    /// <summary>
+    /// After every mod's GameLaunched: a Stardew Alchemy that doesn't add its Hollow Wolf through the test API yet still
+    /// has its den practice command (alchemy_den), so the picker offers it through that.
+    /// </summary>
+    public void AddKnownModBosses()
+    {
+        if (!helper.ModRegistry.IsLoaded(AlchemyId) || ModBossFights.Has("Stardew Alchemy"))
+            return;
+        ModBossFights.Add("alchemy:hollow-wolf", "Hollow Wolf", "Stardew Alchemy", () =>
+        {
+            if (!ConsoleBridge.Run(monitor, "alchemy_den"))
+                Say("Stardew Alchemy has no 'alchemy_den' command (an older version?).", error: true);
+        }, spawn: null);
+        monitor.Log("Combat lab boss picker: added Stardew Alchemy's Hollow Wolf (alchemy_den).", LogLevel.Trace);
     }
 
     /// <summary>Fills the boss picker from Stardew Baddies' boss files (just Mudmaw without Baddies).</summary>
@@ -380,6 +425,23 @@ internal sealed class CombatLab
     {
         var boss = ChosenBoss;
         Heal();
+        if (boss.FromMod)
+        {
+            if (ModBossFights.For(boss.Id) is not { } fromMod)
+            {
+                Say($"{boss.Mod} isn't loaded.", error: true);
+                return;
+            }
+            try
+            {
+                fromMod.Fight();
+            }
+            catch (Exception ex)
+            {
+                Say($"{boss.Mod} couldn't start the fight: {ex.Message}", error: true);
+            }
+            return;
+        }
         if (boss.MineLevel > 0)
         {
             if (!RunBaddies("baddies_floor", boss.MineLevel.ToString()))
@@ -574,7 +636,7 @@ internal sealed class CombatLab
     }
 
     /// <summary>The settings menu's Combat lab buttons (shown while Debug tools is on).</summary>
-    public List<(string Label, string Tooltip, Action Run)> Actions() => new()
+    public List<(string Label, string Tooltip, Action Run)> Actions() => new List<(string Label, string Tooltip, Action Run)>
     {
         (ButtonFloor10, "Heals you and takes you to the boss picked in 'Boss to test', reset: a mine boss on its floor, a world boss at its spot (brought out today). Needs Stardew Baddies.", () =>
         {
@@ -586,7 +648,13 @@ internal sealed class CombatLab
         {
             if (!Ready()) return;
             Game1.exitActiveMenu();
-            RunBaddies("baddies_spawn", ChosenBoss.Id);
+            var chosen = ChosenBoss;
+            if (!chosen.FromMod)
+                RunBaddies("baddies_spawn", chosen.Id);
+            else if (ModBossFights.For(chosen.Id)?.Spawn is { } spawn)
+                spawn();
+            else
+                Say($"{chosen.Label} has its own arena: use '{ButtonFloor10}'.", error: true);
         }),
         (ButtonHalfHealth, "Puts the nearest boss at half health, so you can test its second phase straight away.", () =>
         {
@@ -622,7 +690,7 @@ internal sealed class CombatLab
             Game1.exitActiveMenu();
             ShowLastReport();
         }),
-    };
+    }.Concat(ModBossFights.Tools).ToList();
 
     private void RegisterCommands()
     {

@@ -1,0 +1,215 @@
+{
+  // Bartholomew, the Unreasonably Large Moose: the first world boss, one day in Cindersap Forest.
+  // Values are for Normal; Relaxed (default) and Souls scale them. Times in ms, distances in tiles.
+  // Three acts (docs/world-boss-fights.md). Each attack teaches one hunt rule: step off the lane, leave the ring, don't
+  // stand in front of him, go behind him, break his parts. Tricks: charge him into a tree, feed him fruit, snare him.
+  "Id": "Bartholomew",
+  "Name": "Bartholomew, the Unreasonably Large Moose",
+  "Health": 8000,
+  "ContactDamage": 8,
+  "MoveSpeed": 2.0,
+  "WakeRangeTiles": 7,
+  "WakeMs": 1500,
+  "GapMs": 1100,
+  "Poise": 20,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "150,95,55",
+  "HitWidth": 3.5,
+  "HitHeight": 2,
+  "ArenaRadius": 14,
+  "World": {
+    "Location": "Forest",
+    "TileX": 60,
+    "TileY": 60,
+    "UnlockMineLevel": 40,
+    "Letter": "Dear @,^Someone has seen a moose the size of the community center in Cindersap Forest. Robin says it ate her fence plans.^^If you go looking for it, follow the hoofprints, and don't stand in front of it. It should wander off by 2 AM.^^   -Lewis[#]Moose sighting!"
+  },
+  // What distracts him: any fruit on the ground, or a Smelly Lure. Once per act he sniffs, trots over and eats it
+  // with his back to you.
+  "Lure": { "Categories": [-79], "Items": ["(O)afterian.StardewBaddies_SmellyLure"], "RangeTiles": 10, "SniffMs": 900, "EatMs": 5000, "DamageTaken": 1.25 },
+  "Attacks": [
+    {
+      // Act 1. Paws the ground, a 3-wide lane fills toward you, then he thunders down it. Antlers stick in the ground
+      // at the end. A big tree, stump or boulder in the lane stops him short and jams them in it for 4 s instead.
+      "Id": "antler-charge",
+      "UntilPhase": 0,
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 500,
+      "RecoveryMs": 2000,
+      "Zone": { "Shape": "Line", "Length": 9, "Width": 3, "OnSelf": true },
+      "Damage": 25,
+      "Knockback": 10,
+      "Dash": true,
+      "WeakenedWithout": "antlers",
+      "WeakenedDamage": 0.6,
+      "MinRange": 3,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Acts 2 and 3: the same charge, but he skids, turns and a second lane lights up toward you.
+      "Id": "double-charge",
+      "FromPhase": 1,
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 500,
+      "RecoveryMs": 300,
+      "Zone": { "Shape": "Line", "Length": 9, "Width": 3, "OnSelf": true },
+      "Damage": 25,
+      "Knockback": 10,
+      "Dash": true,
+      "WeakenedWithout": "antlers",
+      "WeakenedDamage": 0.6,
+      "FollowUp": "charge-back",
+      "MinRange": 3,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      // The second lane: the turn is the windup, so the new lane shows for at least 1.6 s before he goes.
+      "Id": "charge-back",
+      "FollowUpOnly": true,
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 500,
+      "RecoveryMs": 2000,
+      "Zone": { "Shape": "Line", "Length": 9, "Width": 3, "OnSelf": true },
+      "Damage": 25,
+      "Knockback": 10,
+      "Dash": true,
+      "WeakenedWithout": "antlers",
+      "WeakenedDamage": 0.6,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Hops (with effort) and belly-flops: a shockwave ring, safe right next to him and safe outside. From Act 2
+      // (by the river) it splashes, and anyone caught is slowed for 2 s.
+      "Id": "belly-flop",
+      "WindupMs": 700,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Ring", "Radius": 5, "InnerRadius": 2, "OnSelf": true },
+      "Damage": 20,
+      "SlowMs": 2000,
+      "SlowFromPhase": 1,
+      "MaxRange": 6,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Huge inhale, then a honk in a cone in front of him: little damage, a big push. The bird joins in while the nest is intact.
+      "Id": "bellow",
+      "WindupMs": 500,
+      "HoldMs": 1000,
+      "StrikeMs": 400,
+      "RecoveryMs": 1200,
+      "Zone": { "Shape": "Cone", "Length": 6, "Width": 5, "Offset": 2, "OnSelf": true },
+      "Damage": 6,
+      "Knockback": 16,
+      "SummonAdds": 1,
+      "SummonNeedsPart": "nest",
+      "MaxRange": 8,
+      "Weight": 1,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 2: head low, antlers swung back, then a sweep over the half circle in front. Go behind him. Needs an
+      // antler; his nose stays low after it, so the nest is easy to hit.
+      "Id": "antler-sweep",
+      "FromPhase": 1,
+      "NeedsPart": "antlers",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1300,
+      "Zone": { "Shape": "Arc", "Radius": 4, "OnSelf": true },
+      "Damage": 18,
+      "Knockback": 10,
+      "MaxRange": 5,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 2: flops on his side and rolls (he's open while he rolls), mud patches appear around him, then he gets up
+      // and shakes it off: a circle of splats that slows anyone inside. The mud patches slow too, and fade after 6 s.
+      "Id": "mud-wallow",
+      "FromPhase": 1,
+      "WindupMs": 700,
+      "HoldMs": 1600,
+      "StrikeMs": 300,
+      "RecoveryMs": 900,
+      "Zone": { "Shape": "Circle", "Radius": 3, "OnSelf": true },
+      "Damage": 6,
+      "SlowMs": 2500,
+      "OpenDuringHold": true,
+      "Patches": 6,
+      "PatchMs": 6000,
+      "Weight": 1,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 3, once, at 10% health: climbs onto a log, wobbles, and flops. A huge ring, safe right under his nose or
+      // outside it. Then he's stuck on his back for 5 s: the biggest opening of the fight.
+      "Id": "big-flop",
+      "FromPhase": 2,
+      "ForceAtHealth": 0.1,
+      "WindupMs": 900,
+      "HoldMs": 1800,
+      "StrikeMs": 300,
+      "RecoveryMs": 5000,
+      "Zone": { "Shape": "Ring", "Radius": 8, "InnerRadius": 2, "OnSelf": true },
+      "Damage": 30,
+      "RecoveryDamageTaken": 1.5
+    }
+  ],
+  "Parts": [
+    { "Id": "antler-left", "Group": "antlers", "Hits": 8, "ExposedDuring": ["antler-charge", "charge-back", "stuck-tree"], "Drop": "(O)afterian.StardewBaddies_AntlerShard" },
+    { "Id": "antler-right", "Group": "antlers", "Hits": 8, "ExposedDuring": ["antler-charge", "charge-back", "stuck-tree"], "Drop": "(O)afterian.StardewBaddies_AntlerShard" },
+    { "Id": "nest", "Group": "nest", "Hits": 6, "ExposedDuring": ["belly-flop", "bellow", "antler-sweep", "big-flop"], "Drop": "(O)afterian.StardewBaddies_NestTwig" }
+  ],
+  "Phases": [
+    {
+      // Act 2, In a Mood: redder, stompier, quicker. Double charges, the antler sweep and the mud wallow join in.
+      "AtHealth": 0.6,
+      "Adds": 2,
+      "PaceScale": 0.85,
+      "Message": "{0} is in a mood!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1400,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": { "Shape": "Circle", "Radius": 2, "OnSelf": true },
+        "Damage": 0
+      }
+    },
+    {
+      // Act 3, Out of Breath: tongue out, slower, and he sits down to pant after every second attack.
+      "AtHealth": 0.25,
+      "Adds": 0,
+      "PaceScale": 1.3,
+      "RestEvery": 2,
+      "RestMs": 3000,
+      "Message": "{0} is out of breath!",
+      "Roar": {
+        "Id": "tired-roar",
+        "WindupMs": 300,
+        "HoldMs": 1000,
+        "StrikeMs": 0,
+        "RecoveryMs": 600,
+        "Zone": { "Shape": "Circle", "Radius": 1, "OnSelf": true },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    { "ItemId": "(O)afterian.StardewBaddies_BartholomewAntler", "Min": 1, "Max": 1, "Chance": 1 },
+    { "ItemId": "(O)afterian.StardewBaddies_EliteEssence", "Min": 3, "Max": 5, "Chance": 1 },
+    { "ItemId": "(O)709", "Min": 10, "Max": 20, "Chance": 1 }
+  ]
+}

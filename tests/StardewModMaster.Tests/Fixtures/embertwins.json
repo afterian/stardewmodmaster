@@ -1,0 +1,167 @@
+// The Ember Twins, the floor 90 boss: Fen and Pip side by side, one health bar.
+// Teaches: step out of both lanes (they dash up or down together; the gap between them is safe), leave the cross,
+// keep track of them (they swap to another spot in a puff). From 50% a dash is followed by a cross.
+{
+  "Id": "EmberTwins",
+  "Name": "The Ember Twins, Fen and Pip",
+  "MineLevel": 90,
+  "Health": 5400,
+  "ContactDamage": 14,
+  "MoveSpeed": 2.0,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 18,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "240,120,40",
+  "HitWidth": 3.5,
+  "HitHeight": 1.2,
+  "Members": [
+    {
+      "Id": "fen",
+      "Offset": -1
+    },
+    {
+      "Id": "pip",
+      "Offset": 1
+    }
+  ],
+  "Attacks": [
+    {
+      "Id": "mirror-dash",
+      "WindupMs": 600,
+      "HoldMs": 900,
+      "StrikeMs": 450,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 7,
+        "Width": 3,
+        "Gap": 1,
+        "OnSelf": true
+      },
+      "Damage": 26,
+      "Axis": "Vertical",
+      "Dash": true,
+      "MinRange": 2,
+      "Weight": 2,
+      "UntilPhase": 0
+    },
+    {
+      "Id": "dash-then-cross",
+      "WindupMs": 600,
+      "HoldMs": 900,
+      "StrikeMs": 450,
+      "RecoveryMs": 250,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 7,
+        "Width": 3,
+        "Gap": 1,
+        "OnSelf": true
+      },
+      "Damage": 26,
+      "Axis": "Vertical",
+      "Dash": true,
+      "MinRange": 2,
+      "Weight": 2,
+      "FromPhase": 1,
+      "FollowUp": "fire-cross-follow",
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "fire-cross",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 350,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Cross",
+        "Length": 5,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "Weight": 2
+    },
+    {
+      "Id": "fire-cross-follow",
+      "WindupMs": 400,
+      "HoldMs": 1000,
+      "StrikeMs": 350,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Cross",
+        "Length": 5,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "FollowUpOnly": true
+    },
+    {
+      "Id": "swap",
+      "WindupMs": 500,
+      "HoldMs": 600,
+      "StrikeMs": 300,
+      "RecoveryMs": 800,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "OnSelf": true
+      },
+      "Damage": 0,
+      "Teleport": 4,
+      "Weight": 1
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 0,
+      "PaceScale": 0.8,
+      "Message": "{0} stomp at once. The flames double!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_TwinEmbers",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)82",
+      "Min": 2,
+      "Max": 4,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)64",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 0.4
+    }
+  ]
+}

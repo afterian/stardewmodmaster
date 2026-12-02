@@ -1,0 +1,118 @@
+// Rimeback, the floor 40 boss. Teaches: stand in the middle (ice ring), step off the lane (belly slide),
+// watch the falling shards (back shake). It doesn't hurt to touch while it stamps out the ring.
+{
+  "Id": "Rimeback",
+  "Name": "Rimeback, the Frost Badger",
+  "MineLevel": 40,
+  "Health": 2400,
+  "ContactDamage": 9,
+  "MoveSpeed": 1.7,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 15,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "200,220,240",
+  "HitWidth": 1.5,
+  "HitHeight": 1.2,
+  "Attacks": [
+    {
+      "Id": "ice-ring",
+      "WindupMs": 600,
+      "HoldMs": 1100,
+      "StrikeMs": 250,
+      "RecoveryMs": 1400,
+      "Zone": {
+        "Shape": "Ring",
+        "Radius": 4,
+        "InnerRadius": 2,
+        "OnSelf": true
+      },
+      "Damage": 28,
+      "MaxRange": 5,
+      "Weight": 2
+    },
+    {
+      "Id": "belly-slide",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 450,
+      "RecoveryMs": 1600,
+      "Zone": {
+        "Shape": "Line",
+        "Length": 7,
+        "Width": 1,
+        "OnSelf": true
+      },
+      "Damage": 24,
+      "Knockback": 10,
+      "Dash": true,
+      "MinRange": 3,
+      "Weight": 2
+    },
+    {
+      "Id": "back-shake",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 250,
+      "RecoveryMs": 1200,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 0,
+        "Count": 5,
+        "Spread": 3
+      },
+      "Damage": 16,
+      "Weight": 2
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 0,
+      "PaceScale": 0.85,
+      "Message": "{0} sneezes, and gets cross about it!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_RimebackIcicle",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)84",
+      "Min": 1,
+      "Max": 2,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)80",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 0.6
+    }
+  ]
+}

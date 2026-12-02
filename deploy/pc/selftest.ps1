@@ -13,6 +13,9 @@
 #   deploy\selftest.bat -Pack -Only meow:* -TestArgs "cats=3"   another mod's own play-tests (test API), with arguments
 #   deploy\selftest.bat -Watcher on     the build watcher play-tests every new build of Mod Master and of
 #                                       the pack mods that list play-tests in deploy\mods.json (off: -Watcher off)
+#   deploy\selftest.bat -Pack -Only boss-trials              Stardew Baddies' boss trials (every boss)
+#   deploy\selftest.bat -Pack -Only boss-trials -Boss Mudmaw,Guest     just these bosses
+#   deploy\selftest.bat -Pack -AddMods C:\path\StardewBaddies.zip    use this build of a mod instead of the pack's
 #
 # With -Publish (the watcher uses it) the result is a pc-selftest tick or cross on the commit, and the report,
 # logs, fight log and screenshots go to this repo's "selftest-results" release (see docs/testing.md).
@@ -30,6 +33,8 @@ param(
   [switch]$Slow,                 # pause and take a screenshot at each shown step (selftest\shots)
   [switch]$Online,               # check Steam's online services even though Steam doesn't start the game here
   [switch]$Pack,                 # add the rest of the pack (downloaded from the test-latest release)
+  [string]$AddMods = "",         # comma-separated mod zips to add (they replace the pack's copy of the same mod)
+  [string]$Boss = "",            # boss-trials: comma-separated boss IDs; default: every boss
   [string]$Commit = "",          # with -Publish: the commit to mark
   [string]$StatusRepo = "",      # with -Publish: the repo that commit is in (default: Mod Master's)
   [string]$ResultName = "StardewModMaster",   # with -Publish: name of the results on the selftest-results release
@@ -111,6 +116,27 @@ if ($Pack) {
     }
   } catch { Write-Host "  couldn't download the pack: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
+foreach ($extra in ($AddMods -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+  if (-not (Test-Path $extra)) { Done 2 "No such mod zip: $extra" }
+  $tmpDir = Join-Path $work "addmod"
+  if (Test-Path $tmpDir) { Remove-Item $tmpDir -Recurse -Force }
+  Expand-Archive -Path $extra -DestinationPath $tmpDir -Force
+  foreach ($mf in (Get-ChildItem $tmpDir -Recurse -Filter manifest.json)) {
+    $id = $null
+    try { $id = ((Get-Content $mf.FullName -Raw) | ConvertFrom-Json).UniqueID } catch { }
+    if (-not $id) { continue }
+    foreach ($old in (Get-ChildItem $mods -Recurse -Filter manifest.json)) {
+      $oldId = $null
+      try { $oldId = ((Get-Content $old.FullName -Raw) | ConvertFrom-Json).UniqueID } catch { }
+      if ($oldId -eq $id -and (Test-Path $old.DirectoryName)) { Remove-Item $old.DirectoryName -Recurse -Force; Write-Host "  replaced the pack's $id" }
+    }
+  }
+  Get-ChildItem $tmpDir | ForEach-Object { Copy-Item $_.FullName $mods -Recurse -Force }
+  Remove-Item $tmpDir -Recurse -Force
+  Write-Host "  added $extra"
+}
+# The boss trials walk every boss through every act: give them time.
+if ((",$Only," -like "*,boss-trials,*") -and -not $PSBoundParameters.ContainsKey("TimeoutMinutes")) { $TimeoutMinutes = 90 }
 # Every mod in the folder must load; Mod Master checks the IDs from their manifests.
 foreach ($mf in (Get-ChildItem $mods -Recurse -Filter manifest.json)) {
   try { $expect += ((Get-Content $mf.FullName -Raw) | ConvertFrom-Json).UniqueID } catch { }
@@ -130,6 +156,9 @@ $env:SMM_SELFTEST_SHOTS = $shots
 $env:SMM_SELFTEST_HOLD = ""
 $env:SMM_SELFTEST_SLOW = $(if ($Slow) { "1" } else { "" })
 $env:SMM_SELFTEST_ONLINE = $(if ($Online) { "1" } else { "" })
+$env:SMM_SELFTEST_BOSS = $Boss
+$bossReport = Join-Path $work "boss-trials.txt"
+Remove-Item $bossReport -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $work "selftest-crash.txt") -ErrorAction SilentlyContinue
 Write-Host "Starting Stardew Valley for the play-test. It loads your latest save (never saved), runs, and closes by itself; please don't touch it ..."
 $started = Get-Date
@@ -139,7 +168,7 @@ if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
   Get-Process -Name "Stardew Valley" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
-Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_ARGS, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW, Env:SMM_SELFTEST_ONLINE -ErrorAction SilentlyContinue
+Remove-Item Env:SMM_SELFTEST, Env:SMM_SELFTEST_REPORT, Env:SMM_SELFTEST_EXPECT, Env:SMM_SELFTEST_SAVE, Env:SMM_SELFTEST_ONLY, Env:SMM_SELFTEST_ARGS, Env:SMM_SELFTEST_SHOTS, Env:SMM_SELFTEST_HOLD, Env:SMM_SELFTEST_SLOW, Env:SMM_SELFTEST_ONLINE, Env:SMM_SELFTEST_BOSS -ErrorAction SilentlyContinue
 
 $smapiLog = Join-Path $env:APPDATA "StardewValley\ErrorLogs\SMAPI-latest.txt"
 if (Test-Path $smapiLog) { Copy-Item $smapiLog (Join-Path $work "SMAPI-latest.txt") -Force }
@@ -170,6 +199,11 @@ if ((Test-Path $report) -and ((Get-Item $report).LastWriteTime -ge $started)) {
   Set-Content -Path $report -Value "SMM-SELFTEST RESULT: FAIL (did not finish)`n$summary"
 }
 
+if (Test-Path $bossReport) {
+  Write-Host ""
+  Write-Host "Boss trials (also in $bossReport):" -ForegroundColor Cyan
+  Get-Content $bossReport | Write-Host
+}
 if ($Slow) { Write-Host "Screenshots: $shots" }
 if ($Publish) {
   $s = Get-Settings

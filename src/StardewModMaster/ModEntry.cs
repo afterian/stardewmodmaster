@@ -72,6 +72,7 @@ public sealed class ModEntry : Mod
         new Testing.DebugCommands(helper, Monitor, config, pack, diagnostics).Register();
         combat = new CombatLab(helper, Monitor, config, Save);
         combat.Register();
+        helper.Events.GameLoop.SaveLoaded += (_, _) => combat.AddKnownModBosses(); // after every mod's GameLaunched
         EventWatch.Register(helper, Monitor);
 
         tester = new TestRunner(helper, Monitor, new TestServices

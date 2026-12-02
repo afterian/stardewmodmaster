@@ -444,6 +444,25 @@ When the scenario ends, the date, clock, weather, Abigail's friendship and every
   `-record`, `-export` and `cutscene-lab` play every member above, using `assets/test-event.txt`.
 - The cutscene lab (`mm_cutscene`) and the `cutscene` scenario are in [testing.md](testing.md#cutscene-lab-preview-an-event-script).
 
+## API version 5: your boss fight and buttons in the Combat lab
+
+With Debug tools on, Mod Master's settings show the Combat lab. A mod can add to it:
+
+```csharp
+if (tests.ApiVersion >= 5)
+{
+    // In the "Boss to test" picker, after Stardew Baddies' bosses, as "Hollow Wolf (Stardew Alchemy)".
+    // "Fight the chosen boss" heals the player, then calls fight; "Spawn ... next to me" calls spawnHere (or says no).
+    tests.AddTestBoss("hollow-wolf", "Hollow Wolf", fight: () => DenPractice.Launch());
+    // A button under Mod Master's own Combat lab buttons.
+    tests.AddTool("Fight the Hollow Wolf (practice)", "Straight into the den fight.", () => DenPractice.Launch());
+}
+```
+
+- The boss id is filed under your prefix (`alchemy:hollow-wolf`); a second call with the same id (or button label) replaces it.
+- The fight callback runs with the settings menu closed, on the host (the Combat lab's fight buttons are host only).
+- Stardew Alchemy before it calls `AddTestBoss`: Mod Master adds its Hollow Wolf itself (through `alchemy_den`) once a save loads.
+
 ## Arguments
 
 `tests.Run(..., args: "cats=3;meow:pet-cat.slow=1")` or `-TestArgs` on the PC. Read them in a scenario with
@@ -481,6 +500,8 @@ mod does and calls the API through SMAPI's own proxy factory: build Mod Master (
 `dotnet run --project tools/ProxyCheck -p:GamePath=<game DLLs>`. It prints `ALL OK` or each member that failed.
 
 ## Changelog
+
+- **Version 5**: Combat lab entries: `AddTestBoss` (a boss fight in the "Boss to test" picker) and `AddTool` (a button).
 
 - **Version 4** (Mod Master 0.2.0): story and cutscenes: `KeepProgress`, `ProgressChanges`, `MarkProgress`,
   `ExpectProgress`, `PlayEvent`, `Talk`, `StoryLog`, `PlaceNpc`, `SetFriendship`, `SetDate`, `SetClock`,

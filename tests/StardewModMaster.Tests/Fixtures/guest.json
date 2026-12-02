@@ -1,0 +1,292 @@
+{
+  // The Many-Eyed Guest: a world boss in the Calico Desert at night (unlocks at Skull Cavern floor 50).
+  // Values are for Normal; Relaxed (default) and Souls scale them. Times in ms, distances in tiles.
+  // Three acts (docs/world-boss-fights.md). Signature: don't look back. Before a stare every eye glows violet and a
+  // chime rings; anyone facing it when the chime ends is frozen for 1.5 s and a little dizzy. Face away and you're fine.
+  // It blinks often: every eye shuts, it can't attack and takes extra damage.
+  "Id": "Guest",
+  "Name": "The Many-Eyed Guest",
+  "Health": 11000,
+  "ContactDamage": 12,
+  "MoveSpeed": 1.8,
+  "WakeRangeTiles": 8,
+  "WakeMs": 1500,
+  "GapMs": 1000,
+  "Poise": 20,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "160,110,160",
+  "HitWidth": 3,
+  "HitHeight": 2.5,
+  "ArenaRadius": 13,
+  // Blinks: every 3 attacks every eye shuts for 2 s (longer when it's tired).
+  "RestEvery": 3,
+  "RestMs": 2000,
+  "RestDamageTaken": 1.5,
+  "World": {
+    "Location": "Desert",
+    "TileX": 30,
+    "TileY": 38,
+    "UnlockMineLevel": 170,
+    "FromTime": 1800,
+    "Letter": "@,^Someone keeps visiting the desert at night. Very polite. Floats by the bus stop, waves, and LOOKS at you. With all of its eyes.^^It only wants to look, honey, but if its eyes start glowing purple and you hear a little chime, turn your back on it. Trust me.^^It comes out at 6 in the evening. It loves anything that sparkles, too.^^   -Sandy[#]A guest in the desert"
+  },
+  // A dropped gem: it floats over to admire it, all its eyes go heart-shaped, and it's wide open for 4 s.
+  "Lure": { "Categories": [-2], "Items": [], "RangeTiles": 10, "SniffMs": 700, "EatMs": 4000, "DamageTaken": 1.5, "Walk": true, "Message": "{0} spots something sparkly!" },
+  "Attacks": [
+    {
+      // Its eyes open and each marks a line out from it. Step off the lines. One line per open eye.
+      "Id": "eye-open",
+      "WindupMs": 800,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 1200,
+      "Zone": { "Shape": "Rays", "Rays": 5, "Length": 7, "OnSelf": true },
+      "FewerWith": "eyes",
+      "Damage": 28,
+      "Weight": 3,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // The body draws in, sand swirls, safe rings glow. It pulls you in slowly: stand in a safe ring.
+      "Id": "pull",
+      "WindupMs": 700,
+      "HoldMs": 2200,
+      "StrikeMs": 300,
+      "RecoveryMs": 1400,
+      "Zone": { "Shape": "Circle", "Radius": 6, "OnSelf": true },
+      "SafeSpots": 3,
+      "Pull": 1.2,
+      "Damage": 26,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Every eye squeezes shut (free hits), then it pops up somewhere else near you, with a little push.
+      "Id": "blink-teleport",
+      "WindupMs": 600,
+      "HoldMs": 1200,
+      "StrikeMs": 200,
+      "RecoveryMs": 1300,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Away": 4 },
+      "MoveToZone": true,
+      "OpenDuringHold": true,
+      "Damage": 0,
+      "Knockback": 10,
+      "MinRange": 3,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.5
+    },
+    {
+      // The stare. Eyes glow violet and a chime rings for 1.5 s. Face away when it ends.
+      "Id": "stare",
+      "UntilPhase": 1,
+      "NeedsPart": "eyes",
+      "WindupMs": 500,
+      "HoldMs": 1500,
+      "StrikeMs": 400,
+      "RecoveryMs": 1200,
+      "Zone": { "Shape": "Circle", "Radius": 12, "OnSelf": true, "Hidden": true },
+      "Gaze": true,
+      "FreezeMs": 1500,
+      "Damage": 0,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 3 (tired eyes) the chime is slower...
+      "Id": "slow-stare",
+      "FromPhase": 2,
+      "WindupMs": 600,
+      "HoldMs": 2500,
+      "StrikeMs": 400,
+      "RecoveryMs": 1400,
+      "Zone": { "Shape": "Circle", "Radius": 12, "OnSelf": true, "Hidden": true },
+      "Gaze": true,
+      "FreezeMs": 1500,
+      "Damage": 0,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // ...and so it is once all five eyes are shut for good.
+      "Id": "slow-stare-blind",
+      "UntilPhase": 1,
+      "NeedsBroken": "eyes",
+      "WindupMs": 600,
+      "HoldMs": 2500,
+      "StrikeMs": 400,
+      "RecoveryMs": 1400,
+      "Zone": { "Shape": "Circle", "Radius": 12, "OnSelf": true, "Hidden": true },
+      "Gaze": true,
+      "FreezeMs": 1500,
+      "Damage": 0,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 2: it splits into three. Hit the real one: its shadow is solid, the copies have none. Copies pop.
+      "Id": "reflections",
+      "FromPhase": 1,
+      "WindupMs": 700,
+      "HoldMs": 900,
+      "StrikeMs": 200,
+      "RecoveryMs": 900,
+      "Zone": { "Shape": "Circle", "Radius": 0, "OnSelf": true, "Hidden": true },
+      "Decoys": 2,
+      "Damage": 0,
+      "Knockback": 6,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 2: its eyes spin out round it, then lines are marked that turn one way, a step at a time. Walk with the gap.
+      "Id": "eye-orbit",
+      "FromPhase": 1,
+      "WindupMs": 800,
+      "HoldMs": 900,
+      "StrikeMs": 300,
+      "RecoveryMs": 100,
+      "Zone": { "Shape": "Rays", "Rays": 5, "Length": 7, "OnSelf": true },
+      "FewerWith": "eyes",
+      "FollowUp": "eye-orbit-2",
+      "Damage": 24,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "eye-orbit-2",
+      "FollowUpOnly": true,
+      "WindupMs": 500,
+      "HoldMs": 900,
+      "StrikeMs": 300,
+      "RecoveryMs": 100,
+      "Zone": { "Shape": "Rays", "Rays": 5, "Length": 7, "RayTurn": 24, "OnSelf": true },
+      "Turn": 0,
+      "FewerWith": "eyes",
+      "FollowUp": "eye-orbit-3",
+      "Damage": 24,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "eye-orbit-3",
+      "FollowUpOnly": true,
+      "WindupMs": 500,
+      "HoldMs": 900,
+      "StrikeMs": 300,
+      "RecoveryMs": 1500,
+      "Zone": { "Shape": "Rays", "Rays": 5, "Length": 7, "RayTurn": 48, "OnSelf": true },
+      "Turn": 0,
+      "FewerWith": "eyes",
+      "Damage": 24,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 2: two chimes. Face away from it, then it looks from behind you (a copy floats there and the eyes glow
+      // there instead): turn round once in between.
+      "Id": "double-stare",
+      "FromPhase": 1,
+      "UntilPhase": 1,
+      "NeedsPart": "eyes",
+      "WindupMs": 500,
+      "HoldMs": 1500,
+      "StrikeMs": 300,
+      "RecoveryMs": 300,
+      "Zone": { "Shape": "Circle", "Radius": 12, "OnSelf": true, "Hidden": true },
+      "Gaze": true,
+      "FreezeMs": 1500,
+      "FollowUp": "stare-behind",
+      "Damage": 0,
+      "Weight": 1,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "stare-behind",
+      "FollowUpOnly": true,
+      "WindupMs": 400,
+      "HoldMs": 1600,
+      "StrikeMs": 400,
+      "RecoveryMs": 1300,
+      "Zone": { "Shape": "Circle", "Radius": 12, "OnSelf": true, "Hidden": true },
+      "Gaze": true,
+      "GazeFromBehind": true,
+      "FreezeMs": 1500,
+      "Damage": 0,
+      "RecoveryDamageTaken": 1.25
+    },
+    {
+      // Act 3, once, at 20%: eyes open in the sand in waves round you. Keep moving between the waves. It ends with
+      // the longest blink of the fight, 4 s.
+      "Id": "everything-looks",
+      "FromPhase": 2,
+      "ForceAtHealth": 0.2,
+      "WindupMs": 900,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 100,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Count": 7, "Spread": 5 },
+      "FollowUp": "everything-looks-2",
+      "Damage": 26,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "everything-looks-2",
+      "FollowUpOnly": true,
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 100,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Count": 7, "Spread": 5 },
+      "FollowUp": "everything-looks-3",
+      "Damage": 26,
+      "RecoveryDamageTaken": 1
+    },
+    {
+      "Id": "everything-looks-3",
+      "FollowUpOnly": true,
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 300,
+      "RecoveryMs": 100,
+      "Zone": { "Shape": "Circle", "Radius": 1, "Count": 7, "Spread": 5 },
+      "RestAfterMs": 4000,
+      "Damage": 26,
+      "RecoveryDamageTaken": 1
+    }
+  ],
+  "Parts": [
+    // Five big eyes. Hit one while it's open to close it for good: one fewer line, one fewer orbiting eye.
+    { "Id": "eye-central", "Group": "eyes", "Hits": 4, "ExposedDuring": ["eye-open", "stare", "double-stare", "stare-behind", "slow-stare", "pull"], "Drop": "(O)afterian.StardewBaddies_ClosedEye" },
+    { "Id": "eye-middle-left", "Group": "eyes", "Hits": 4, "ExposedDuring": ["eye-open", "stare", "double-stare", "stare-behind", "slow-stare", "pull"], "Drop": "(O)afterian.StardewBaddies_ClosedEye" },
+    { "Id": "eye-middle-right", "Group": "eyes", "Hits": 4, "ExposedDuring": ["eye-open", "stare", "double-stare", "stare-behind", "slow-stare", "pull"], "Drop": "(O)afterian.StardewBaddies_ClosedEye" },
+    { "Id": "eye-bottom-left", "Group": "eyes", "Hits": 4, "ExposedDuring": ["eye-open", "stare", "double-stare", "stare-behind", "slow-stare", "pull"], "Drop": "(O)afterian.StardewBaddies_ClosedEye" },
+    { "Id": "eye-bottom-right", "Group": "eyes", "Hits": 4, "ExposedDuring": ["eye-open", "stare", "double-stare", "stare-behind", "slow-stare", "pull"], "Drop": "(O)afterian.StardewBaddies_ClosedEye" }
+  ],
+  "Phases": [
+    {
+      // Act 2, Getting to Know You: enraged. Reflections, eye orbit and the double stare.
+      "AtHealth": 0.65,
+      "PaceScale": 0.9,
+      "RestEvery": 3,
+      "RestMs": 2000,
+      "Message": "{0} wants to get to know you better!",
+      "Roar": { "Id": "hello-roar", "WindupMs": 300, "HoldMs": 1400, "StrikeMs": 0, "RecoveryMs": 500, "Zone": { "Shape": "Circle", "Radius": 2, "OnSelf": true }, "Damage": 0 }
+    },
+    {
+      // Act 3, Overwhelmed: exhausted. Longer blinks, a slower chime, and everything looks.
+      "AtHealth": 0.3,
+      "PaceScale": 1.25,
+      "RestEvery": 2,
+      "RestMs": 3000,
+      "Message": "{0}'s eyes are getting tired...",
+      "Roar": { "Id": "tired-roar", "WindupMs": 300, "HoldMs": 1000, "StrikeMs": 0, "RecoveryMs": 600, "Zone": { "Shape": "Circle", "Radius": 1, "OnSelf": true }, "Damage": 0 }
+    }
+  ],
+  "Drops": [
+    { "ItemId": "(O)afterian.StardewBaddies_GuestEyelash", "Min": 1, "Max": 1, "Chance": 1 },
+    { "ItemId": "(O)afterian.StardewBaddies_EliteEssence", "Min": 5, "Max": 8, "Chance": 1 },
+    { "ItemId": "(O)74", "Min": 1, "Max": 1, "Chance": 0.15 },
+    { "ItemId": "(O)66", "Min": 1, "Max": 3, "Chance": 0.6 }
+  ]
+}

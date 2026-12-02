@@ -1,0 +1,122 @@
+// The Glasswing Matriarch, the floor 50 boss. Teaches: leave the cross (she dives into its centre), don't stand in front of her
+// (frost dust, slows), and wait for it (wing shield: hits glance off until the wings open, then she's dizzy).
+{
+  "Id": "Glasswing",
+  "Name": "The Glasswing Matriarch",
+  "MineLevel": 50,
+  "Health": 2900,
+  "ContactDamage": 10,
+  "MoveSpeed": 1.8,
+  "WakeRangeTiles": 6,
+  "WakeMs": 1200,
+  "GapMs": 1000,
+  "Poise": 16,
+  "StaggerMs": 2500,
+  "StaggerDamageTaken": 1.5,
+  "Scale": 1.75,
+  "Tint": "230,220,250",
+  "HitWidth": 2.5,
+  "HitHeight": 1.8,
+  "Attacks": [
+    {
+      "Id": "dive-cross",
+      "WindupMs": 700,
+      "TrackMs": 1300,
+      "HoldMs": 1100,
+      "StrikeMs": 300,
+      "RecoveryMs": 1800,
+      "Zone": {
+        "Shape": "Cross",
+        "Length": 4,
+        "Width": 1,
+        "Tracks": true
+      },
+      "Damage": 30,
+      "MinRange": 2,
+      "Weight": 2,
+      "RecoveryDamageTaken": 1.3
+    },
+    {
+      "Id": "dust-cone",
+      "WindupMs": 600,
+      "HoldMs": 1000,
+      "StrikeMs": 350,
+      "RecoveryMs": 1300,
+      "Zone": {
+        "Shape": "Cone",
+        "Length": 5,
+        "Width": 5,
+        "Offset": 1,
+        "OnSelf": true
+      },
+      "Damage": 22,
+      "SlowMs": 1500,
+      "MaxRange": 6,
+      "Weight": 2
+    },
+    {
+      "Id": "wing-shield",
+      "WindupMs": 400,
+      "HoldMs": 2500,
+      "StrikeMs": 300,
+      "RecoveryMs": 2000,
+      "Zone": {
+        "Shape": "Circle",
+        "Radius": 1,
+        "OnSelf": true
+      },
+      "Damage": 0,
+      "Shielded": true,
+      "Knockback": 10,
+      "Weight": 1,
+      "RecoveryDamageTaken": 1.5
+    }
+  ],
+  "Phases": [
+    {
+      "AtHealth": 0.5,
+      "Adds": 3,
+      "PaceScale": 0.85,
+      "Message": "{0} flares her wings. Mothlings!",
+      "Roar": {
+        "Id": "phase-roar",
+        "WindupMs": 300,
+        "HoldMs": 1200,
+        "StrikeMs": 0,
+        "RecoveryMs": 500,
+        "Zone": {
+          "Shape": "Circle",
+          "Radius": 2,
+          "OnSelf": true
+        },
+        "Damage": 0
+      }
+    }
+  ],
+  "Drops": [
+    {
+      "ItemId": "(O)afterian.StardewBaddies_GlasswingScale",
+      "Min": 1,
+      "Max": 1,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)afterian.StardewBaddies_EliteEssence",
+      "Min": 1,
+      "Max": 3,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)767",
+      "Min": 4,
+      "Max": 8,
+      "Chance": 1
+    },
+    {
+      "ItemId": "(O)66",
+      "Min": 1,
+      "Max": 2,
+      "Chance": 0.5
+    }
+  ]
+}
