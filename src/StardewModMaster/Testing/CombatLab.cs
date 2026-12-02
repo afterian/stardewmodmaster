@@ -378,6 +378,24 @@ internal sealed class CombatLab
         }
     }
 
+    public const string AlchemyId = "afterian.StardewAlchemy";
+
+    /// <summary>
+    /// After every mod's GameLaunched: a Stardew Alchemy that doesn't add its Hollow Wolf through the test API yet still
+    /// has its den practice command (alchemy_den), so the picker offers it through that.
+    /// </summary>
+    public void AddKnownModBosses()
+    {
+        if (!helper.ModRegistry.IsLoaded(AlchemyId) || ModBossFights.Has("Stardew Alchemy"))
+            return;
+        ModBossFights.Add("alchemy:hollow-wolf", "Hollow Wolf", "Stardew Alchemy", () =>
+        {
+            if (!ConsoleBridge.Run(monitor, "alchemy_den"))
+                Say("Stardew Alchemy has no 'alchemy_den' command (an older version?).", error: true);
+        }, spawn: null);
+        monitor.Log("Combat lab boss picker: added Stardew Alchemy's Hollow Wolf (alchemy_den).", LogLevel.Trace);
+    }
+
     /// <summary>Fills the boss picker from Stardew Baddies' boss files (just Mudmaw without Baddies).</summary>
     public void LoadBossList()
     {
@@ -407,6 +425,23 @@ internal sealed class CombatLab
     {
         var boss = ChosenBoss;
         Heal();
+        if (boss.FromMod)
+        {
+            if (ModBossFights.For(boss.Id) is not { } fromMod)
+            {
+                Say($"{boss.Mod} isn't loaded.", error: true);
+                return;
+            }
+            try
+            {
+                fromMod.Fight();
+            }
+            catch (Exception ex)
+            {
+                Say($"{boss.Mod} couldn't start the fight: {ex.Message}", error: true);
+            }
+            return;
+        }
         if (boss.MineLevel > 0)
         {
             if (!RunBaddies("baddies_floor", boss.MineLevel.ToString()))
@@ -601,7 +636,7 @@ internal sealed class CombatLab
     }
 
     /// <summary>The settings menu's Combat lab buttons (shown while Debug tools is on).</summary>
-    public List<(string Label, string Tooltip, Action Run)> Actions() => new()
+    public List<(string Label, string Tooltip, Action Run)> Actions() => new List<(string Label, string Tooltip, Action Run)>
     {
         (ButtonFloor10, "Heals you and takes you to the boss picked in 'Boss to test', reset: a mine boss on its floor, a world boss at its spot (brought out today). Needs Stardew Baddies.", () =>
         {
@@ -613,7 +648,13 @@ internal sealed class CombatLab
         {
             if (!Ready()) return;
             Game1.exitActiveMenu();
-            RunBaddies("baddies_spawn", ChosenBoss.Id);
+            var chosen = ChosenBoss;
+            if (!chosen.FromMod)
+                RunBaddies("baddies_spawn", chosen.Id);
+            else if (ModBossFights.For(chosen.Id)?.Spawn is { } spawn)
+                spawn();
+            else
+                Say($"{chosen.Label} has its own arena: use '{ButtonFloor10}'.", error: true);
         }),
         (ButtonHalfHealth, "Puts the nearest boss at half health, so you can test its second phase straight away.", () =>
         {
@@ -649,7 +690,7 @@ internal sealed class CombatLab
             Game1.exitActiveMenu();
             ShowLastReport();
         }),
-    };
+    }.Concat(ModBossFights.Tools).ToList();
 
     private void RegisterCommands()
     {

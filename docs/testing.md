@@ -158,6 +158,8 @@ in it only works while Debug tools is on, so turning Debug tools off puts every 
   `in assets/bosses/mudmaw.json: Health 225 -> 158; belly-flop Damage 20 -> 10`.
 - **Boss to test:** arrows pick any Stardew Baddies boss: every mine boss by floor (10-120), then every world boss. The list comes
   from Baddies' boss files, so new bosses show up by themselves.
+  Then the boss fights other mods add through the test API (version 5, `AddTestBoss`): Stardew Alchemy's Hollow Wolf
+  ("Hollow Wolf (Stardew Alchemy)") takes you into its den practice fight (`alchemy_den`); nothing in the story changes.
 - **Buttons:** Fight the chosen boss (heals you, resets it and takes you to its mine floor, or brings a world boss out today
   and takes you to it), Spawn the chosen boss next to me, Boss to half
   health (its second phase), Heal me, Spawn 3 slimes, Clear monsters here, Danger zone labels on/off, Show the last

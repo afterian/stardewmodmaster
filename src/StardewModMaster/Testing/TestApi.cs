@@ -35,7 +35,7 @@ public sealed class ModMasterTestApi : IModMasterTestApi
         Prefix = PlayTestIds.PrefixFor(caller.UniqueID);
     }
 
-    public int ApiVersion => 4;
+    public int ApiVersion => 5;
 
     public string Prefix { get; }
 
@@ -83,6 +83,40 @@ public sealed class ModMasterTestApi : IModMasterTestApi
     public string LastResultJson => runner.LastResultJson;
 
     public string[] ListScenarios() => registry.All.Select(s => s.Id).ToArray();
+
+    public void AddTool(string label, string tooltip, Action run)
+    {
+        if (string.IsNullOrWhiteSpace(label) || run == null)
+        {
+            monitor.Log($"{caller.Name} tried to add a Combat lab button without a label or an action.", LogLevel.Error);
+            return;
+        }
+        ModBossFights.AddTool(label, tooltip ?? "", () =>
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"{caller.Name}'s button '{label}' failed: {ex}", LogLevel.Error);
+            }
+        });
+        monitor.Log($"{caller.Name} added the Combat lab button '{label}'.", LogLevel.Trace);
+    }
+
+    public void AddTestBoss(string id, string name, Action fight, Action? spawnHere = null)
+    {
+        if (id != null && id.StartsWith(Prefix + ":", StringComparison.OrdinalIgnoreCase))
+            id = id[(Prefix.Length + 1)..];
+        if (string.IsNullOrWhiteSpace(id) || !PlayTestIds.IsValidLocal(id) || fight == null)
+        {
+            monitor.Log($"{caller.Name}'s test boss '{id}' wasn't added: it needs an id (lower case, digits, dashes) and a fight to start.", LogLevel.Error);
+            return;
+        }
+        ModBossFights.Add(PlayTestIds.Full(Prefix, id), string.IsNullOrWhiteSpace(name) ? id : name, caller.Name, fight, spawnHere);
+        monitor.Log($"{caller.Name} added {name} to the Combat lab's boss picker.", LogLevel.Trace);
+    }
 
     /// <summary>"pet-cat" -> "meow:pet-cat" (and "mine-*" -> "meow:mine-*") when it names Meow's and nothing else's; "*" -> "meow:*".</summary>
     private string Qualify(string id)

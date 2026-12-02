@@ -290,18 +290,24 @@ public static class BossFileReader
 }
 
 /// <summary>One boss the Combat lab can fight: its Id and how the picker shows it.</summary>
-public sealed record TestBoss(string Id, string Label, int MineLevel, string WorldLocation)
+public sealed record TestBoss(string Id, string Label, int MineLevel, string WorldLocation, string Mod = "")
 {
-    public bool IsWorld => MineLevel <= 0 && WorldLocation.Length > 0;
+    public bool IsWorld => MineLevel <= 0 && WorldLocation.Length > 0 && Mod.Length == 0;
+
+    /// <summary>A boss fight another mod added through the test API (the Hollow Wolf from Stardew Alchemy): that mod starts it.</summary>
+    public bool FromMod => Mod.Length > 0;
 }
 
 /// <summary>
-/// The Combat lab's boss picker: every boss Stardew Baddies has a file for, mine bosses by floor, then world bosses.
-/// Filled from Baddies' assets/bosses folder when the game starts; until then (or without Baddies) just Mudmaw.
+/// The Combat lab's boss picker: every boss Stardew Baddies has a file for, mine bosses by floor, then world bosses,
+/// then the boss fights other mods add through the test API (<see cref="AddFromMod"/>). Filled from Baddies'
+/// assets/bosses folder when the game starts; until then (or without Baddies) Mudmaw and the mods' bosses.
 /// </summary>
 public static class TestBosses
 {
     private static readonly TestBoss Default = new("Mudmaw", "Floor 10: Mudmaw", 10, "");
+    private static List<TestBoss> baddies = new() { Default };
+    private static readonly List<TestBoss> fromMods = new();
     private static List<TestBoss> all = new() { Default };
 
     public static IReadOnlyList<TestBoss> All => all;
@@ -318,7 +324,28 @@ public static class TestBosses
             .ThenBy(b => b.MineLevel)
             .ThenBy(b => b.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        all = list.Count > 0 ? list : new List<TestBoss> { Default };
+        baddies = list.Count > 0 ? list : new List<TestBoss> { Default };
+        all = baddies.Concat(fromMods).ToList();
+    }
+
+    /// <summary>
+    /// Adds (or renames) a boss fight from another mod, at the end of the list as "Name (Mod)". <paramref name="id"/>
+    /// should be the mod's own ("alchemy:hollow-wolf"). Returns the entry.
+    /// </summary>
+    public static TestBoss AddFromMod(string id, string name, string modName)
+    {
+        var boss = new TestBoss(id, $"{name} ({modName})", 0, "", modName);
+        fromMods.RemoveAll(b => string.Equals(b.Id, id, StringComparison.OrdinalIgnoreCase));
+        fromMods.Add(boss);
+        all = baddies.Concat(fromMods).ToList();
+        return boss;
+    }
+
+    /// <summary>Tests only: forgets the mods' bosses.</summary>
+    public static void ClearModsForTests()
+    {
+        fromMods.Clear();
+        all = baddies.ToList();
     }
 
     public static string LabelFor(BossFileValues f)

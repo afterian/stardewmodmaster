@@ -51,7 +51,7 @@ var registry = Make("ScenarioRegistry");
 var manifest = System.Reflection.DispatchProxy.Create<StardewModdingAPI.IManifest, FakeManifest>();
 var monitor = System.Reflection.DispatchProxy.Create<StardewModdingAPI.IMonitor, QuietProxy>();
 var api = Proxy<IModMasterTestApi>(Make("ModMasterTestApi", manifest, registry, null, monitor));
-Ok("ApiVersion through the proxy", api.ApiVersion == 4, api.ApiVersion.ToString());
+Ok("ApiVersion through the proxy", api.ApiVersion == 5, api.ApiVersion.ToString());
 Ok("Prefix through the proxy", api.Prefix == "proxycheck", api.Prefix);
 IPlayTest? seen = null;
 Ok("AddScenario takes a callback", api.AddScenario("look", "Looks", t => { seen = t; return Array.Empty<object?>(); }));
@@ -60,6 +60,24 @@ var scenario = added.Cast<object>().Single();
 var run = (Delegate)scenario.GetType().GetProperty("Run")!.GetValue(scenario)!;
 ((IEnumerable<object?>)run.DynamicInvoke(context)!).ToList();
 Ok("the callback gets an IPlayTest", seen != null);
+
+// ---- Version 5: Combat lab entries
+bool fought = false, pressed = false;
+Try("AddTestBoss takes a fight callback", () => api.AddTestBoss("practice-boss", "Practice Boss", () => fought = true));
+Try("AddTool takes a button callback", () => api.AddTool("Proxy button", "A test button", () => pressed = true));
+var fights = MmType("ModBossFights");
+var entry = fights.GetMethod("For", All)!.Invoke(null, new object[] { "proxycheck:practice-boss" });
+Ok("the test boss is filed under the mod's prefix", entry != null);
+if (entry != null)
+{
+    var tuple = (System.Runtime.CompilerServices.ITuple)entry;
+    ((Action)tuple[0]!)();
+}
+Ok("the boss's fight callback runs", fought);
+var tools = (System.Collections.IEnumerable)fights.GetField("Tools", All)!.GetValue(null)!;
+var tool = (System.Runtime.CompilerServices.ITuple)tools.Cast<object>().Single();
+((Action)tool[2]!)();
+Ok("the button's callback runs", pressed);
 
 // ---- Render API members on IPlayTest
 var t = seen!;

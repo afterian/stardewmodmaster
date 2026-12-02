@@ -242,4 +242,33 @@ public class TestBossPickerTests
         }
         Assert.Equal(new[] { "Floor 10: Mudmaw" }, TestBosses.Labels);
     }
+
+    [Fact]
+    public void Boss_fights_from_other_mods_come_after_baddies_and_stay_when_the_list_reloads()
+    {
+        try
+        {
+            var wolf = TestBosses.AddFromMod("alchemy:hollow-wolf", "Hollow Wolf", "Stardew Alchemy");
+            Assert.True(wolf.FromMod);
+            Assert.False(wolf.IsWorld);
+            TestBosses.Set(new[] { File("Mudmaw", "Mudmaw, the Bog Slime", 10), File("Bartholomew", "Bartholomew, the Unreasonably Large Moose", 0, "Forest") });
+            Assert.Equal(new[] { "Floor 10: Mudmaw", "World: Bartholomew", "Hollow Wolf (Stardew Alchemy)" }, TestBosses.Labels);
+
+            var row = SettingsCatalog.Get(nameof(ModConfig.TestBoss));
+            var cfg = new ModConfig();
+            row.SetNumber(cfg, 2);
+            Assert.Equal("alchemy:hollow-wolf", cfg.TestBoss);
+            Assert.Equal("Hollow Wolf (Stardew Alchemy)", row.Display(cfg));
+
+            // Added twice (a mod reloading): one entry, the new name.
+            TestBosses.AddFromMod("alchemy:hollow-wolf", "The Hollow Wolf", "Stardew Alchemy");
+            Assert.Single(TestBosses.All, b => b.FromMod);
+            Assert.Equal("The Hollow Wolf (Stardew Alchemy)", TestBosses.Find("alchemy:hollow-wolf").Label);
+        }
+        finally
+        {
+            TestBosses.ClearModsForTests();
+            TestBosses.Set(Array.Empty<BossFileValues>());
+        }
+    }
 }
