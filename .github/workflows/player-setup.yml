@@ -1,0 +1,35 @@
+name: Player setup downloads
+
+# Keeps the two double-click installers attached to the public `player-setup` release, so players
+# download them with one plain link (no GitHub file page, no "Download raw file" button, no sign-in):
+#   https://github.com/afterian/stardewmodmaster/releases/download/player-setup/Install-Stardew-ModMaster.bat
+#   https://github.com/afterian/stardewmodmaster/releases/download/player-setup/Install-Stardew-ModMaster.desktop
+# The installers themselves fetch the newest setup scripts from main, so these files rarely change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/windows/Install-Stardew-ModMaster.bat
+      - deploy/deck/Install-Stardew-ModMaster.desktop
+      - .github/workflows/player-setup.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload installers to the player-setup release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view player-setup >/dev/null 2>&1; then
+            gh release create player-setup --title "Player setup (download links)" --latest=false \
+              --notes "Double-click installers for players. Windows PC: Install-Stardew-ModMaster.bat. Steam Deck: Install-Stardew-ModMaster.desktop. They always install the newest mod pack."
+          fi
+          gh release upload player-setup --clobber \
+            deploy/windows/Install-Stardew-ModMaster.bat \
+            deploy/deck/Install-Stardew-ModMaster.desktop

@@ -14,7 +14,7 @@ You need:
 
 ## 1. Run the setup (once, about 2 minutes)
 
-1. **Download the setup file:** open **[Install-Stardew-ModMaster.bat](https://github.com/afterian/stardewmodmaster/blob/main/deploy/windows/Install-Stardew-ModMaster.bat)** and click the **Download raw file** button (the down-arrow icon at the top right of the file box, next to "Raw" and the copy icon). If your browser warns that the file "isn't commonly downloaded" or "could harm your computer", choose **Keep**.
+1. **Download the setup file:** click **[Install-Stardew-ModMaster.bat](https://github.com/afterian/stardewmodmaster/releases/download/player-setup/Install-Stardew-ModMaster.bat)**. It downloads straight away; you don't need a GitHub account or to sign in to anything. If your browser warns that the file "isn't commonly downloaded" or "could harm your computer", choose **Keep**.
 2. **Close Stardew Valley** if it's open.
 3. **Run it:** in your **Downloads** folder, double-click **Install-Stardew-ModMaster.bat**.
    - If Windows says "Windows protected your PC", click **More info** > **Run anyway**. (Or if it asks "Do you want to run this file?", click **Run**.)
