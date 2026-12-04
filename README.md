@@ -1,6 +1,6 @@
 # Stardew Mod Master
 
-**[Steam Deck installer](deploy/deck/Install-Stardew-ModMaster.desktop)**: on the Deck in Desktop Mode, open this link and tap the **Download raw file** button (arrow icon, top right of the file), then double-click the file in Downloads. Full steps: [Steam Deck setup](docs/steam-deck-setup.md).
+**[Steam Deck installer](https://github.com/afterian/stardewmodmaster/releases/download/player-setup/Install-Stardew-ModMaster.desktop)**: on the Deck in Desktop Mode, open this link (it downloads straight away, no sign-in), then double-click the file in Downloads. **Windows PC player:** [Install-Stardew-ModMaster.bat](https://github.com/afterian/stardewmodmaster/releases/download/player-setup/Install-Stardew-ModMaster.bat), steps in [docs/player-install.md](docs/player-install.md). Full steps: [Steam Deck setup](docs/steam-deck-setup.md).
 
 **Friend joining from a Windows PC (just playing, no building):** [docs/player-install.md](docs/player-install.md).
 
